@@ -4,7 +4,10 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     environment: 'node',
-    include: ['tests/backend/**/*.test.ts', 'tests/shared/**/*.test.ts'],
+    include: ['tests/backend/**/*.test.ts',
+      'tests/shared/**/*.test.ts',
+      'tests/frontend/**/*.test.ts',
+      'tests/frontend/**/*.test.tsx'],
     // Sets the admin credentials before any app module loads (login.ts reads them at import time).
     setupFiles: ['tests/backend/setup.ts'],
   },

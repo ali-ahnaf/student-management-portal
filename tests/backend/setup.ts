@@ -5,5 +5,7 @@ process.env.NODE_ENV = 'test';
 
 // TypeORM loads migration files by glob with Node's own require, which vitest does not hook.
 // tsx (already a backend dependency) lets that require read the .ts files.
-import { register } from 'tsx/cjs/api';
-register();
+if (typeof window === 'undefined') {
+    const { register } = await import('tsx/cjs/api');
+    register();
+}
