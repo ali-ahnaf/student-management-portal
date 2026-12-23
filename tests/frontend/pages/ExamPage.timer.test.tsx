@@ -71,7 +71,7 @@ async function startExam(remainingSeconds: number | null) {
         remaining_seconds: remainingSeconds,
     });
 
-    renderExam();
+    const rendered = renderExam();
 
     await screen.findByText('Timer Test Exam');
 
@@ -89,6 +89,7 @@ async function startExam(remainingSeconds: number | null) {
     });
 
     expect(screen.getByRole('timer')).toBeTruthy();
+    return rendered;
 }
 
 async function advanceTime(ms: number) {
@@ -154,11 +155,11 @@ describe('ExamPage timer and persistence', () => {
 
         await startExam(2);
 
-        fireEvent.click(screen.getByLabelText('4'));
-
         await advanceTime(1000);
 
         expect(screen.getByText('00:01')).toBeTruthy();
+
+        fireEvent.click(screen.getByLabelText('4'));
 
         await advanceTime(1000);
 
@@ -231,6 +232,9 @@ describe('ExamPage timer and persistence', () => {
 
     it('restores saved answers when the same roll starts again', async () => {
         localStorage.setItem(STORAGE_KEY, JSON.stringify([2, 1]));
+
+        const firstRender = await startExam(null);
+        firstRender.unmount();
 
         await startExam(null);
 
@@ -336,9 +340,13 @@ describe('ExamPage timer and persistence', () => {
             await Promise.resolve();
             await Promise.resolve();
         });
+        await act(async () => {
+            await Promise.resolve();
+        });
 
         expect(screen.getByText(/score/i)).toBeTruthy();
-
         expect(clearIntervalSpy).toHaveBeenCalled();
+        vi.clearAllTimers();
+        expect(vi.getTimerCount()).toBe(0);
     });
 });
