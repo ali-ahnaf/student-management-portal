@@ -526,11 +526,12 @@ tbody tr:hover { background: var(--page); }
 .content-materials { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--hair); }
 .content-materials h3 { margin-bottom: 12px; }
 .content-material-form { display: grid; grid-template-columns: 160px minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 10px; align-items: end; margin-top: 14px; }
+.content-material-form .content-field { margin-bottom: 0; }
 .content-material-form input { margin: 0; }
 .content-material-form button { min-height: 52px; }
 .content-material-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .content-material-actions button:disabled { opacity: 0.45; cursor: not-allowed; }
-.content-material-link { font-weight: 600; overflow-wrap: anywhere; }
+.content-material-link { color: var(--ink); font-weight: 600; text-decoration-color: var(--accent); text-underline-offset: 3px; overflow-wrap: anywhere; }
 @media (max-width: 860px) {
   .content-lab-grid,
   .content-material-form { grid-template-columns: 1fr; }
