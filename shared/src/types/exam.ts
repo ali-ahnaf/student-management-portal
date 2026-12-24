@@ -1,13 +1,27 @@
-// One MCQ. `answer` is the index into `options`.
-export interface Question {
+// One single-choice MCQ. `answer` is the index into `options`.
+export interface SingleQuestion {
+  type: 'single';
   question: string;
   options: string[];
   answer: number;
   marks: number;
 }
 
-// Question as shown to students: no answer key.
-export type PublicQuestion = Omit<Question, 'answer'>;
+// One select-all-that-apply MCQ. `answers` contains indexes into `options`.
+export interface MultipleQuestion {
+  type: 'multiple';
+  question: string;
+  options: string[];
+  answers: number[];
+  marks: number;
+}
+
+export type Question = SingleQuestion | MultipleQuestion;
+
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+
+// Question as shown to students: no answer keys.
+export type PublicQuestion = DistributiveOmit<Question, 'answer' | 'answers'>;
 
 // Row of the exams table (questions is stored as JSON text).
 export interface ExamRow {
@@ -101,10 +115,12 @@ export interface ExamSubmissionRow {
   submitted_at: string;
 }
 
-// Body of POST /exams/:token/submit. answers[i] is the chosen option index for question i.
+export type SubmittedAnswer = number | number[] | null;
+
+// Body of POST /exams/:token/submit. Multiple-choice entries use arrays.
 export interface SubmitExamInput {
   roll_number: string;
-  answers: (number | null)[];
+  answers: SubmittedAnswer[];
 }
 
 // POST /exams/:token/submit

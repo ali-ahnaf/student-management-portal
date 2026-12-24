@@ -185,8 +185,8 @@ describe('GET /api/exams/:token (public)', () => {
     const data = expectSuccess(await request(t.app).get(`/api/exams/${exam.share_token}`));
     expect(data.title).toBe('Quiz 1');
     expect(data.questions).toEqual([
-      { question: 'Q1', options: ['A', 'B'], marks: 2 },
-      { question: 'Q2', options: ['A', 'B', 'C'], marks: 3 },
+      { type: 'single', question: 'Q1', options: ['A', 'B'], marks: 2 },
+      { type: 'single', question: 'Q2', options: ['A', 'B', 'C'], marks: 3 },
     ]);
     expect(JSON.stringify(data)).not.toContain('answer');
   });
@@ -437,7 +437,7 @@ describe('EXAM-01: edit an exam', () => {
     expect(await detail(exam.id)).toMatchObject({ ...next, share_token: exam.share_token });
     expect(expectSuccess(await request(t.app).get(`/api/exams/${exam.share_token}`))).toEqual({
       title: next.title, story: next.story, starts_at: body.starts_at, ends_at: body.ends_at,
-      questions: questions.map(({ answer, ...q }) => q),
+      questions: questions.map(({ answer, ...q }) => ({ type: 'single', ...q })),
     });
     expect((await t.db.getRepository(ExamSubmissionEntity).findOneByOrFail({ exam_id: exam.id })).score).toBe(5);
     const other = nextRoll();

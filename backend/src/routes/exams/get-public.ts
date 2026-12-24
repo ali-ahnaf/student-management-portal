@@ -19,6 +19,7 @@ router.get('/exams/:token', async (req, res) => {
 
   // Answer keys never leave the server.
   const questions = (JSON.parse(exam.questions) as Question[]).map((q) => ({
+    type: 'type' in q ? q.type : 'single',
     question: q.question,
     options: q.options,
     marks: q.marks,

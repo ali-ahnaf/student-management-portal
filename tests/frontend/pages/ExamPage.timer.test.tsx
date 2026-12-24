@@ -65,11 +65,13 @@ function makeExam(): ExamPublic {
         story: null,
         questions: [
             {
+            type: 'single',
                 question: 'What is 2 + 2?',
                 options: ['2', '3', '4', '5'],
                 marks: 1,
             },
             {
+            type: 'single',
                 question: 'What is 3 + 3?',
                 options: ['5', '6', '7', '8'],
                 marks: 1,
