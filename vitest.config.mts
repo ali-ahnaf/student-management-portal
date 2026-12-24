@@ -4,6 +4,15 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     environment: 'node',
+    environmentOptions: {
+      jsdom: {
+        url: 'http://localhost/',
+      },
+    },
+    environmentMatchGlobs: [
+      ['tests/frontend/**/*.test.ts', 'jsdom'],
+      ['tests/frontend/**/*.test.tsx', 'jsdom'],
+    ],
     include: ['tests/backend/**/*.test.ts',
       'tests/shared/**/*.test.ts',
       'tests/frontend/**/*.test.ts',

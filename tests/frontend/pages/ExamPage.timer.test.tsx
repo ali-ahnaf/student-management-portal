@@ -1,4 +1,3 @@
-
 // @vitest-environment jsdom
 
 import React from 'react';
@@ -29,6 +28,34 @@ const mockedApi = vi.mocked(api);
 const TOKEN = 'test-token';
 const ROLL = '2026001';
 const STORAGE_KEY = `exam-answers:${TOKEN}:${ROLL}`;
+
+class MemoryStorage implements Storage {
+    private readonly values = new Map<string, string>();
+
+    get length() {
+        return this.values.size;
+    }
+
+    clear() {
+        this.values.clear();
+    }
+
+    getItem(key: string) {
+        return this.values.get(key) ?? null;
+    }
+
+    key(index: number) {
+        return Array.from(this.values.keys())[index] ?? null;
+    }
+
+    removeItem(key: string) {
+        this.values.delete(key);
+    }
+
+    setItem(key: string, value: string) {
+        this.values.set(key, String(value));
+    }
+}
 
 function makeExam(): ExamPublic {
     return {
@@ -99,6 +126,7 @@ async function advanceTime(ms: number) {
 }
 
 beforeEach(() => {
+    vi.stubGlobal('localStorage', new MemoryStorage());
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-22T12:00:00Z'));
 
@@ -119,6 +147,7 @@ afterEach(() => {
     vi.clearAllTimers();
     vi.restoreAllMocks();
     localStorage.clear();
+    vi.unstubAllGlobals();
     vi.useRealTimers();
 });
 
