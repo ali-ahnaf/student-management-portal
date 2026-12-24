@@ -22,7 +22,8 @@
     "typecheck": "npm run typecheck -w portal-shared -w portal-backend -w portal-frontend",
     "test": "vitest run",
     "test:e2e": "playwright test --config tests/e2e/playwright.config.ts",
-    "prepare": "git config core.hooksPath .githooks || true"
+    "prepare": "git config core.hooksPath .githooks || true",
+    "test:frontend": "vitest run --project frontend"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
@@ -39,6 +40,7 @@
     "jsdom": "^29.1.1",
     "supertest": "^7.3.2",
     "tsx": "^4.23.15",
+    "typeorm": "^1.1.4",
     "typescript": "^7.0.2",
     "vitest": "^4.1.12"
   }
