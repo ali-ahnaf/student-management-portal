@@ -1,0 +1,8 @@
+node_modules/
+backend/data.sqlite
+backend/data.sqlite-*
+.env
+.env.production
+frontend/dist/
+test-results/
+playwright-report/

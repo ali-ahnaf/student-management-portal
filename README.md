@@ -1,0 +1,74 @@
+# CSE 3100 Student Management Portal
+
+Attendance tracking and auto-graded MCQ exams for lab sections, with a single
+instructor login and no student accounts.
+
+## Local development
+
+This is an npm workspaces monorepo (`backend`, `frontend`, `shared`). Install
+once from the repo root:
+```
+npm install
+cp backend/.env.example backend/.env   # edit ADMIN_USERNAME/ADMIN_PASSWORD/SESSION_SECRET
+npm run seed:demo -w portal-backend    # optional: adds 3 demo students to A1
+```
+
+Backend (TypeScript, run with tsx):
+```
+npm run dev:backend
+```
+
+Frontend (separate terminal):
+```
+npm run dev:frontend
+```
+
+Visit the Vite URL for the student-facing pages (`/attendance`, `/exam/:token`)
+and the instructor pages (`/login`, `/dashboard`, `/sessions`, `/students`, `/exams`).
+
+## Running tests
+
+From the repo root:
+```
+npm run typecheck   # tsc --noEmit for shared, backend and frontend
+npm test            # vitest (backend API and shared unit tests)
+npm run test:e2e    # playwright, headless (needs `npx playwright install chromium` once)
+```
+
+## Production deployment (VPS)
+
+1. Copy the repo to the VPS, create `backend/.env` with real credentials.
+   `better-sqlite3` is a native module: on common platforms (Linux x64/arm64,
+   recent Node versions) `npm install` pulls a prebuilt binary and just
+   works, but on an unsupported platform it needs a C++ build toolchain
+   (`build-essential`/`python3`) to compile from source. `backend/data.sqlite`
+   is created automatically on first run — don't manually copy it between
+   environments.
+2. From the repo root: `npm install` (the backend runs TypeScript via `tsx`, a
+   dev dependency, so do not use `--production`).
+3. `npm run build` (outputs `frontend/dist`, which the backend serves)
+4. From the repo root: `pm2 start ecosystem.config.js`. One PM2 process serves
+   both the API and the frontend. It must run as a single instance, see the
+   comment in `ecosystem.config.js`.
+5. Copy `nginx.conf.example` to your Nginx sites-available, update `server_name`,
+   then reload Nginx.
+6. Point DNS at the VPS and set up SSL (e.g. via `certbot --nginx`) **before**
+   trying to log in. The admin login session cookie is `secure: true` in
+   production, so it is only ever stored by the browser over HTTPS — over
+   plain HTTP, login will appear to succeed but the session will never
+   stick, and you'll be bounced straight back to `/login`. See the comment
+   at the top of `nginx.conf.example` for details.
+
+Pushes to `master` deploy automatically via `.github/workflows/deploy.yml`. To release, open a pull request from `develop` into `master`.
+
+On a pull request, `/grade` suggests a mark and then merges the pull request into `develop`. Questions in issue or pull request comments are answered by an AI teaching assistant; `/ask <question>` forces a reply.
+Prerequisites:
+
+1. Repository secrets `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` and `APP_DIR`.
+2. Repository secret `API_ENV`, holding the full backend env file. It is
+   written to the server as-is on every deploy. To set or update it:
+   ```
+   gh secret set API_ENV < backend/.env.production
+   ```
+3. Node, npm, PM2 and rsync installed on the server. The workflow uploads the
+   code to `APP_DIR` itself, so no clone is needed there.
