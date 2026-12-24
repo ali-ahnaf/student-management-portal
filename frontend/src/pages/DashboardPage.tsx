@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { SECTIONS, type DashboardRow, type Section } from 'portal-shared';
+import { LOW_ATTENDANCE_THRESHOLD, SECTIONS, type DashboardRow, type LowAttendanceRow, type Section } from 'portal-shared';
 import { api } from '../api';
 import Select from '../components/Select';
 
@@ -8,6 +8,7 @@ const SECTION_OPTIONS = ['', ...SECTIONS].map((s) => ({ value: s as '' | Section
 export default function DashboardPage() {
   const [section, setSection] = useState<'' | Section>('');
   const [rows, setRows] = useState<DashboardRow[]>([]);
+  const [lowAttendance, setLowAttendance] = useState<LowAttendanceRow[]>([]);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -20,8 +21,28 @@ export default function DashboardPage() {
       <h1>Dashboard</h1>
       <Select value={section} onChange={setSection} options={SECTION_OPTIONS} label="Section filter" />
       {error && <p className="error">{error}</p>}
+      <section className="card table-wrap" aria-labelledby="low-attendance-title">
+        <h2 id="low-attendance-title">Low attendance alerts</h2>
+        {lowAttendance.length === 0 ? (
+          <p>No students are below {LOW_ATTENDANCE_THRESHOLD}%.</p>
+        ) : (
+          <table aria-label="Low attendance alerts">
+            <thead>
+              <tr><th>Roll</th><th>Name</th><th>Section</th><th>Percentage</th></tr>
+            </thead>
+            <tbody>
+              {lowAttendance.map((student) => (
+                <tr key={student.student_id}>
+                  <td>{student.roll_number}</td><td>{student.name}</td>
+                  <td>{student.section}</td><td>{student.percentage}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
       <div className="card table-wrap">
-      <table>
+      <table aria-label="Student overview">
         <thead>
           <tr><th>Roll</th><th>Name</th><th>Section</th><th>Attendance</th><th>Exam Score</th></tr>
         </thead>

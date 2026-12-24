@@ -7,6 +7,7 @@ export function gradeSubmission(
 ): { score: number; maxScore: number } {
   let score = 0;
   let maxScore = 0;
+
   for (let i = 0; i < questions.length; i++) {
     const question = questions[i];
     maxScore += question.marks;
@@ -27,6 +28,7 @@ export function gradeSubmission(
       score += question.marks;
     }
   }
+
   return { score, maxScore };
 }
 

@@ -1,5 +1,6 @@
 import React from 'react';
 import type { Question } from 'portal-shared';
+import Select from './Select';
 
 export const emptyQuestion = (): Question => ({ type: 'single', question: '', options: ['', ''], answer: 0, marks: 1 });
 
@@ -67,6 +68,13 @@ export default function ExamQuestionEditor({ questions, onChange, locked }: Prop
       {questions.map((q, index) => (
         <fieldset className="exam-question-fields" key={index}>
           <legend>Question {index + 1}</legend>
+          <Select
+            value={q.type}
+            onChange={(type) => changeType(index, type)}
+            options={[{ value: 'single', label: 'Single answer' }, { value: 'multiple', label: 'Select all that apply' }]}
+            label={`Question ${index + 1} type`}
+            disabled={locked}
+          />
           <label>
             Question {index + 1} type
             <select aria-label={`Question ${index + 1} type`} value={q.type} disabled={locked}
@@ -101,7 +109,7 @@ export default function ExamQuestionEditor({ questions, onChange, locked }: Prop
           ))}
           <label>
             Question {index + 1} marks
-            <input type="number" step="any" min="0" value={Number.isFinite(q.marks) ? q.marks : ''} disabled={locked}
+            <input type="number" step="any" min="0" value={Number.isFinite(q.marks) ? q.marks : ''}
               onChange={(e) => change(index, { marks: e.target.valueAsNumber })} />
           </label>
           <div className="exam-editor-actions">

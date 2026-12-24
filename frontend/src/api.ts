@@ -44,6 +44,10 @@ interface RequestOptions {
   body?: unknown;
 }
 
+interface RequestError extends Error {
+  status: number;
+}
+
 // Every response is wrapped in { success, data, error }. Return data, throw error.
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const res = await fetch(BASE + path, {
@@ -54,7 +58,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   });
   const body: ApiResponse<T> | null = await res.json().catch(() => null);
   if (!body || !body.success) {
-    throw new Error(body?.error || `Request failed (${res.status})`);
+    const error = new Error(body?.error || `Request failed (${res.status})`) as RequestError;
+    error.status = res.status;
+    throw error;
   }
   return body.data;
 }

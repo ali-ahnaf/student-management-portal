@@ -21,11 +21,6 @@ export type AttendanceStatus =
       total_students: number;
     };
 
-// Body of POST /attendance/mark.
-export interface MarkAttendanceInput {
-  roll_number: string;
-}
-
 // POST /attendance/mark
 export interface MarkAttendanceResult {
   ok: true;

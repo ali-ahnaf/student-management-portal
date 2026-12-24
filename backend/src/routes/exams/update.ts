@@ -16,7 +16,8 @@ import { notOpenYet } from '../../util/exam-timer';
 import { toId } from '../../util/id';
 import { updateBodySchema } from './schema';
 
-// Answers refer to option and question positions. Only their displayed wording may change.
+// After start, wording, answers and marks may change (submissions are regraded).
+// Question count, option count, times and extra fields stay locked.
 export function lockedEditError(exam: Pick<ExamRow, 'questions' | 'starts_at' | 'ends_at'>, next: ExamUpdateInput): string | null {
   if (exam.starts_at !== next.starts_at || exam.ends_at !== next.ends_at) return 'Cannot change exam times after the exam has started';
 
@@ -41,6 +42,7 @@ export function lockedEditError(exam: Pick<ExamRow, 'questions' | 'starts_at' | 
 
   return null;
 }
+
 
 const router = Router();
 
