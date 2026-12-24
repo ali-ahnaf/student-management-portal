@@ -21,6 +21,7 @@ import type {
   Student,
   StudentInput,
   StudentUpdateInput,
+  SubmittedAnswer,
   StartExamResult,
   SubmitExamResult,
 } from 'portal-shared';
@@ -63,7 +64,7 @@ export const api = {
   startExam: (token: string, roll_number: string) =>
     request<StartExamResult>(`/exams/${token}/start`, { method: 'POST', body: { roll_number } }),
   // answers has null for unanswered questions; the backend validates them.
-  submitExam: (token: string, roll_number: string, answers: import('portal-shared').SubmittedAnswer[]) =>
+  submitExam: (token: string, roll_number: string, answers: SubmittedAnswer[]) =>
     request<SubmitExamResult>(`/exams/${token}/submit`, { method: 'POST', body: { roll_number, answers } }),
 
   getStudents: (section?: Section) => request<Student[]>(`/students${sectionQuery(section)}`),

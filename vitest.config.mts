@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 // tests/e2e is Playwright (npm run test:e2e), not vitest.
 export default defineConfig({
   test: {
-    // Two separate test projects, each with its own settings.
+    // two separate test groups, each with its own settings
     projects: [
       {
         test: {
