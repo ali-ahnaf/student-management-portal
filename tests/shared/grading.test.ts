@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { attendanceMarks, gradeSubmission, type Question } from 'portal-shared';
 
 const questions: Question[] = [
-  { question: 'Q1', options: ['A', 'B'], answer: 0, marks: 2 },
-  { question: 'Q2', options: ['A', 'B', 'C'], answer: 2, marks: 3 },
+  { type: 'single', question: 'Q1', options: ['A', 'B'], answer: 0, marks: 2 },
+  { type: 'single', question: 'Q2', options: ['A', 'B', 'C'], answer: 2, marks: 3 },
 ];
 
 describe('gradeSubmission', () => {
@@ -44,11 +44,35 @@ describe('gradeSubmission', () => {
   });
 
   it('handles fractional marks and no questions', () => {
-    expect(gradeSubmission([{ question: 'Q', options: ['A', 'B'], answer: 1, marks: 1.5 }], [1])).toEqual({
+    expect(gradeSubmission([{ type: 'single', question: 'Q', options: ['A', 'B'], answer: 1, marks: 1.5 }], [1])).toEqual({
       score: 1.5,
       maxScore: 1.5,
     });
     expect(gradeSubmission([], [0])).toEqual({ score: 0, maxScore: 0 });
+  });
+});
+
+describe('multiple-answer grading', () => {
+  const multiple: Question[] = [
+    { type: 'multiple', question: 'Choose both', options: ['A', 'B', 'C'], answers: [0, 2], marks: 4 },
+  ];
+
+  it('awards full marks for an exact set regardless of order or duplicates', () => {
+    expect(gradeSubmission(multiple, [[2, 0]])).toEqual({ score: 4, maxScore: 4 });
+    expect(gradeSubmission(multiple, [[0, 2, 0]])).toEqual({ score: 4, maxScore: 4 });
+  });
+
+  it('awards no marks for missing an answer, one extra, or none selected', () => {
+    expect(gradeSubmission(multiple, [[0]])).toEqual({ score: 0, maxScore: 4 });
+    expect(gradeSubmission(multiple, [[0, 1, 2]])).toEqual({ score: 0, maxScore: 4 });
+    expect(gradeSubmission(multiple, [null])).toEqual({ score: 0, maxScore: 4 });
+    expect(gradeSubmission(multiple, [[]])).toEqual({ score: 0, maxScore: 4 });
+  });
+
+  it('awards no marks for wrong submitted shapes', () => {
+    expect(gradeSubmission(multiple, [0])).toEqual({ score: 0, maxScore: 4 });
+    expect(gradeSubmission(multiple, [['0', 2]])).toEqual({ score: 0, maxScore: 4 });
+    expect(gradeSubmission(multiple, [[0.5, 2]])).toEqual({ score: 0, maxScore: 4 });
   });
 });
 

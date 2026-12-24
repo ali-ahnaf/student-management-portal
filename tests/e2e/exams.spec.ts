@@ -1,5 +1,7 @@
+import path from 'node:path';
+import { mkdir } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { publicPage, seedStudent } from './helpers';
+import { publicPage, seedStudent, selectOption } from './helpers';
 
 // Section C1 with rolls 3001-3003 is only used here.
 const QUESTIONS = [
@@ -144,6 +146,83 @@ test.describe.serial('exam flow', () => {
   });
 });
 
+test('EXAM-04: multiple-answer builder and exam browser evidence', async ({ page, request, browser, baseURL }) => {
+  const screenshotDir = path.join(__dirname, 'screenshots');
+  await mkdir(screenshotDir, { recursive: true });
+  await seedStudent(request, '3005', 'Multiple Answer Exact', 'C1');
+  await seedStudent(request, '3006', 'Multiple Answer Partial', 'C1');
+
+  await page.goto('/exams');
+  await page.getByPlaceholder('Exam title').fill('E2E Select All Exam');
+  await page.getByLabel('Opens at').fill(localInput(-1));
+  await page.getByLabel('Closes at').fill(localInput(60));
+
+  const question = page.getByRole('group', { name: 'Question 1', exact: true });
+  await selectOption(question, 'Question 1 type', 'Select all that apply');
+  await question.getByLabel('Question 1 text').fill('Which values are primary colours?');
+  await question.getByLabel('Question 1 option 1', { exact: true }).fill('Red');
+  await question.getByLabel('Question 1 option 2', { exact: true }).fill('Green');
+  await question.getByRole('button', { name: 'Add option' }).click();
+  await question.getByLabel('Question 1 option 3', { exact: true }).fill('Blue');
+  await question.getByRole('checkbox', { name: 'Correct option 1' }).check();
+  await question.getByRole('checkbox', { name: 'Correct option 3' }).check();
+  await question.getByLabel('Question 1 marks').fill('4');
+  await page.screenshot({
+    path: path.join(screenshotDir, 'exam-multiple-builder.png'),
+    fullPage: true,
+  });
+
+  await page.getByRole('button', { name: 'Create Exam' }).click();
+  const item = page.getByRole('listitem').filter({ hasText: 'E2E Select All Exam' });
+  await expect(item).toBeVisible();
+  const link = await item.locator('code').innerText();
+  expect(link).toMatch(/^\/exam\/[\w-]+$/);
+
+  const exactStudent = await publicPage(browser, baseURL);
+  try {
+    await exactStudent.goto(link);
+    await exactStudent.getByPlaceholder('Roll number').fill('3005');
+    await exactStudent.getByRole('button', { name: 'Start' }).click();
+    await expect(exactStudent.getByText('Select all that apply')).toBeVisible();
+
+    await exactStudent.getByRole('checkbox', { name: 'Red', exact: true }).check();
+    await exactStudent.screenshot({
+      path: path.join(screenshotDir, 'exam-multiple-partial-selection.png'),
+      fullPage: true,
+    });
+
+    await exactStudent.getByRole('checkbox', { name: 'Blue', exact: true }).check();
+    await exactStudent.screenshot({
+      path: path.join(screenshotDir, 'exam-multiple-exact-selection.png'),
+      fullPage: true,
+    });
+    await exactStudent.getByRole('button', { name: 'Submit Exam' }).click();
+    await expect(exactStudent.getByText('Your score: 4 / 4')).toBeVisible();
+    await exactStudent.screenshot({
+      path: path.join(screenshotDir, 'exam-multiple-exact-score.png'),
+      fullPage: true,
+    });
+  } finally {
+    await exactStudent.context().close();
+  }
+
+  const partialStudent = await publicPage(browser, baseURL);
+  try {
+    await partialStudent.goto(link);
+    await partialStudent.getByPlaceholder('Roll number').fill('3006');
+    await partialStudent.getByRole('button', { name: 'Start' }).click();
+    await partialStudent.getByRole('checkbox', { name: 'Red', exact: true }).check();
+    await partialStudent.getByRole('button', { name: 'Submit Exam' }).click();
+    await expect(partialStudent.getByText('Your score: 0 / 4')).toBeVisible();
+    await partialStudent.screenshot({
+      path: path.join(screenshotDir, 'exam-multiple-all-or-nothing-score.png'),
+      fullPage: true,
+    });
+  } finally {
+    await partialStudent.context().close();
+  }
+});
+
 test('EXAM-01: edit a future exam, preserve its link, then lock its grading fields once opened', async ({ page, request, browser, baseURL }) => {
   const originalTitle = 'E2E Editable Future Exam';
   const updatedTitle = 'E2E Editable Updated Exam';
@@ -181,11 +260,11 @@ test('EXAM-01: edit a future exam, preserve its link, then lock its grading fiel
   await expect(page.getByRole('button', { name: 'Create Exam' })).toBeVisible();
 
   await updated.getByRole('button', { name: 'Edit' }).click();
-  await expect(page.getByText(/Only title, story, question text/)).toBeVisible();
+  await expect(page.getByText(/Changing answers or marks will regrade existing submissions/)).toBeVisible();
   await expect(page.getByLabel('Opens at')).toBeDisabled();
   await expect(page.getByLabel('Closes at')).toBeDisabled();
-  await expect(first.getByLabel('Question 1 marks')).toBeDisabled();
-  await expect(first.getByRole('radio', { name: 'Correct option 2' })).toBeDisabled();
+  await expect(first.getByLabel('Question 1 marks')).toBeEnabled();
+  await expect(first.getByRole('radio', { name: 'Correct option 2' })).toBeEnabled();
   await expect(first.getByRole('button', { name: 'Add option' })).toBeDisabled();
   await expect(first.getByRole('button', { name: 'Remove option 3' })).toBeDisabled();
   await expect(first.getByRole('button', { name: 'Remove question' })).toBeDisabled();
@@ -216,4 +295,57 @@ test('EXAM-01: edit a future exam, preserve its link, then lock its grading fiel
   } finally {
     await student.context().close();
   }
+});
+
+test('EXAM-02: confirm regrading when changing answers and marks after start', async ({ page, request, browser, baseURL }) => {
+  const title = 'E2E Regrade Exam';
+  await seedStudent(request, '3005', 'Regrade Alice', 'C1');
+  await seedStudent(request, '3006', 'Regrade Bob', 'C1');
+
+  await page.goto('/exams');
+  await page.getByPlaceholder('Exam title').fill(title);
+  await page.getByLabel('Opens at').fill(localInput(-1));
+  await page.getByLabel('Closes at').fill(localInput(60));
+  await fillQuestions(page);
+  await page.getByRole('button', { name: 'Create Exam' }).click();
+
+  const item = page.getByRole('listitem').filter({ hasText: title });
+  await expect(item).toBeVisible();
+  const link = await item.locator('code').innerText();
+
+  const submitAs = async (roll: string, answers: [string, string]) => {
+    const student = await publicPage(browser, baseURL);
+    try {
+      await student.goto(link);
+      await student.getByPlaceholder('Roll number').fill(roll);
+      await student.getByRole('button', { name: 'Start' }).click();
+      await student.getByRole('radio', { name: answers[0], exact: true }).check();
+      await student.getByRole('radio', { name: answers[1], exact: true }).check();
+      await student.getByRole('button', { name: 'Submit Exam' }).click();
+      await expect(student.getByText(/Your score:/)).toBeVisible();
+    } finally {
+      await student.context().close();
+    }
+  };
+
+  // Original key: Paris (2 marks), 4 (3 marks) -> Alice: 5, Bob: 3
+  await submitAs('3005', ['Paris', '4']);
+  await submitAs('3006', ['Rome', '4']);
+
+  await page.goto('/exams');
+  await item.getByRole('button', { name: 'Edit' }).click();
+  const first = page.getByRole('group', { name: 'Question 1', exact: true });
+  await first.getByRole('radio', { name: 'Correct option 2' }).check();
+  await first.getByLabel('Question 1 marks').fill('4');
+  await page.getByRole('button', { name: 'Save Changes' }).click();
+
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('regrade 2 submissions');
+  await dialog.getByRole('button', { name: 'Save and regrade' }).click();
+
+  await expect(page.getByText('Regraded 2 submissions.')).toBeVisible();
+  await item.getByRole('link', { name: 'View submissions' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: '3005' })).toContainText('3 marks');
+  await expect(page.getByRole('listitem').filter({ hasText: '3006' })).toContainText('7 marks');
 });
