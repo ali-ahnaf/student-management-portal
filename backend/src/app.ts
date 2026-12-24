@@ -4,15 +4,26 @@ import express, { type ErrorRequestHandler, type Express } from 'express';
 import session from 'express-session';
 import type { DataSource } from 'typeorm';
 import { createReply } from 'portal-shared';
+import { getGoogleConfig } from './env';
 import { authenticate } from './middleware/auth';
+import googleAuth from './routes/auth/google';
+import googleCallback from './routes/auth/google-callback';
 import login from './routes/auth/login';
 import logout from './routes/auth/logout';
 import me from './routes/auth/me';
+import listSemesters from './routes/semesters/list';
+import createSemester from './routes/semesters/create';
+import activateSemester from './routes/semesters/activate';
+import archiveSemester from './routes/semesters/archive';
 import listStudents from './routes/students/list';
 import bulkCreateStudents from './routes/students/bulk-create';
 import createStudent from './routes/students/create';
 import updateStudent from './routes/students/update';
 import removeStudent from './routes/students/remove';
+import listAssignments from './routes/assignments/list';
+import createAssignment from './routes/assignments/create';
+import updateAssignment from './routes/assignments/update';
+import removeAssignment from './routes/assignments/remove';
 import createSession from './routes/sessions/create';
 import closeSession from './routes/sessions/close';
 import listSessions from './routes/sessions/list';
@@ -26,11 +37,14 @@ import getExamDetail from './routes/exams/detail';
 import listExams from './routes/exams/list';
 import examSubmissions from './routes/exams/submissions';
 import exportSubmissions from './routes/exams/export';
+import examAnalysis from './routes/exams/analysis';
 import getPublicExam from './routes/exams/get-public';
 import startExam from './routes/exams/start';
 import submitExam from './routes/exams/submit';
 import getDashboard from './routes/dashboard/get';
 import { SqliteSessionStore } from './util/session-store';
+import submitAssignment from './routes/assignments/submit';
+import meAssignments from './routes/assignments/me';
 
 // Built React app (`npm run build`). Absent in dev and tests, where Vite serves the frontend.
 const FRONTEND_DIST = path.join(__dirname, '..', '..', 'frontend', 'dist');
@@ -50,6 +64,23 @@ function resolveSessionSecret(): string {
   }
 
   return secret || 'dev-secret-change-me';
+}
+
+function assertGoogleConfigInProduction(): void {
+  if (process.env.NODE_ENV !== 'production') return;
+
+  const { clientId, clientSecret, redirectUri } = getGoogleConfig();
+  const missing = [
+    !clientId?.trim() && 'GOOGLE_CLIENT_ID',
+    !clientSecret?.trim() && 'GOOGLE_CLIENT_SECRET',
+    !redirectUri?.trim() && 'GOOGLE_REDIRECT_URI',
+  ].filter(Boolean);
+
+  if (missing.length > 0) {
+    throw new Error(
+      `Missing required Google OAuth environment variable(s) in production: ${missing.join(', ')}`,
+    );
+  }
 }
 
 // Global error handler (must have exactly 4 parameters)
@@ -102,6 +133,8 @@ export function createApp(db: DataSource): Express {
       secure: process.env.NODE_ENV === 'production',
     },
   }));
+
+  assertGoogleConfigInProduction();
   
   app.use(authenticate);
 
@@ -110,14 +143,26 @@ export function createApp(db: DataSource): Express {
   });
 
   app.use('/api', login);
+  app.use('/api', googleAuth);
+  app.use('/api', googleCallback);
   app.use('/api', logout);
   app.use('/api', me);
+
+  app.use('/api', listSemesters);
+  app.use('/api', createSemester);
+  app.use('/api', activateSemester);
+  app.use('/api', archiveSemester);
 
   app.use('/api', listStudents);
   app.use('/api', bulkCreateStudents);
   app.use('/api', createStudent);
   app.use('/api', updateStudent);
   app.use('/api', removeStudent);
+
+  app.use('/api', listAssignments);
+  app.use('/api', createAssignment);
+  app.use('/api', updateAssignment);
+  app.use('/api', removeAssignment);
 
   app.use('/api', createSession);
   app.use('/api', closeSession);
@@ -135,9 +180,13 @@ export function createApp(db: DataSource): Express {
   app.use('/api', listExams);
   app.use('/api', examSubmissions);
   app.use('/api', exportSubmissions);
+  app.use('/api', examAnalysis);
   app.use('/api', getPublicExam);
   app.use('/api', startExam);
   app.use('/api', submitExam);
+
+  app.use('/api', submitAssignment);
+  app.use('/api', meAssignments);
 
   app.use('/api', getDashboard);
 
