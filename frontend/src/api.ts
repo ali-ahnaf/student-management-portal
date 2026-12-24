@@ -1,28 +1,40 @@
 import type {
   ApiResponse,
+  Assignment,
+  AssignmentInput,
+  AssignmentUpdateInput,
   AttendanceStatus,
   BulkCreateStudentsResult,
   CreateExamResult,
   CreateSessionResult,
-  DashboardRow,
+  DashboardData,
+  DeleteAssignmentResult,
   DeleteStudentResult,
   Exam,
+  ExamAnalysis,
   ExamUpdateInput,
+  UpdateExamResult,
   ExamListItem,
   ExamPublic,
   ExamSubmissionRow,
   MarkAttendanceResult,
   MeResponse,
+  MyAttendanceResponse,
   OkResult,
   Question,
   Section,
+  Semester,
   SessionDetail,
   SessionListItem,
   Student,
   StudentInput,
   StudentUpdateInput,
+  SubmittedAnswer,
   StartExamResult,
   SubmitExamResult,
+  Term,
+  AssignmentSubmission,
+  StudentAssignment,
 } from 'portal-shared';
 
 const BASE = '/api';
@@ -55,15 +67,27 @@ export const api = {
   logout: () => request<OkResult>('/logout', { method: 'POST' }),
   me: () => request<MeResponse>('/me'),
 
+  getSemesters: () => request<Semester[]>('/semesters'),
+  createSemester: (term: Term, year: number) =>
+    request<Semester>('/semesters', { method: 'POST', body: { term, year } }),
+  activateSemester: (id: number) => request<OkResult>(`/semesters/${id}/activate`, { method: 'PATCH' }),
+  archiveSemester: (id: number) => request<OkResult>(`/semesters/${id}/archive`, { method: 'PATCH' }),
+
   attendanceStatus: () => request<AttendanceStatus>('/attendance/status'),
-  markAttendance: (roll_number: string) =>
-    request<MarkAttendanceResult>('/attendance/mark', { method: 'POST', body: { roll_number } }),
+  markAttendance: (roll_number?: string) =>
+    request<MarkAttendanceResult>(
+      '/attendance/mark',
+      roll_number === undefined
+        ? { method: 'POST' }
+        : { method: 'POST', body: { roll_number } },
+    ),
+  myAttendance: () => request<MyAttendanceResponse>('/me/attendance'),
 
   getExamPublic: (token: string) => request<ExamPublic>(`/exams/${token}`),
   startExam: (token: string, roll_number: string) =>
     request<StartExamResult>(`/exams/${token}/start`, { method: 'POST', body: { roll_number } }),
   // answers has null for unanswered questions; the backend validates them.
-  submitExam: (token: string, roll_number: string, answers: import('portal-shared').SubmittedAnswer[]) =>
+  submitExam: (token: string, roll_number: string, answers: SubmittedAnswer[]) =>
     request<SubmitExamResult>(`/exams/${token}/submit`, { method: 'POST', body: { roll_number, answers } }),
 
   getStudents: (section?: Section) => request<Student[]>(`/students${sectionQuery(section)}`),
@@ -73,6 +97,15 @@ export const api = {
   deleteStudent: (id: number) => request<DeleteStudentResult>(`/students/${id}`, { method: 'DELETE' }),
   bulkAddStudents: (students: StudentInput[]) =>
     request<BulkCreateStudentsResult>('/students/bulk', { method: 'POST', body: { students } }),
+
+  getAssignments: (semester_id?: number) =>
+    request<Assignment[]>(`/assignments${semester_id === undefined ? '' : `?semester_id=${semester_id}`}`),
+  createAssignment: (assignment: AssignmentInput) =>
+    request<Assignment>('/assignments', { method: 'POST', body: assignment }),
+  updateAssignment: (id: number, assignment: AssignmentUpdateInput) =>
+    request<Assignment>(`/assignments/${id}`, { method: 'PUT', body: assignment }),
+  deleteAssignment: (id: number) =>
+    request<DeleteAssignmentResult>(`/assignments/${id}`, { method: 'DELETE' }),
 
   startSession: (section: Section, max_marks: number, expires_at?: string, name?: string) =>
     request<CreateSessionResult>('/sessions', { method: 'POST', body: { section, name, max_marks, expires_at } }),
@@ -84,9 +117,14 @@ export const api = {
     request<CreateExamResult>('/exams', { method: 'POST', body: { title, questions, starts_at, ends_at, story } }),
   getExam: (id: number) => request<Exam>(`/exams/${id}/detail`),
   updateExam: (id: number, body: ExamUpdateInput) =>
-    request<CreateExamResult>(`/exams/${id}`, { method: 'PUT', body }),
+    request<UpdateExamResult>(`/exams/${id}`, { method: 'PUT', body }),
   getExams: () => request<ExamListItem[]>('/exams'),
   getExamSubmissions: (id: number) => request<ExamSubmissionRow[]>(`/exams/${id}/submissions`),
+  getExamAnalysis: (id: number) => request<ExamAnalysis>(`/exams/${id}/analysis`),
 
-  getDashboard: (section?: Section) => request<DashboardRow[]>(`/dashboard${sectionQuery(section)}`),
+  getDashboard: (section?: Section) => request<DashboardData>(`/dashboard${sectionQuery(section)}`),
+  getStudentAssignments: () => request<StudentAssignment[]>('/me/assignments'),
+  getStudentAssignment: (id: number) => request<StudentAssignment>(`/me/assignments/${id}`),
+  submitAssignmentLink: (id: number, url: string) =>
+    request<AssignmentSubmission>(`/assignments/${id}/submission`, { method: 'POST', body: { url } }),
 };

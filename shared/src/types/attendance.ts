@@ -31,3 +31,17 @@ export interface MarkAttendanceResult {
   ok: true;
   roll_number: string;
 }
+
+export interface MyAttendanceSession {
+  session_id: number;
+  name: string | null;
+  started_at: string;
+  status: 'present' | 'absent';
+}
+
+export interface MyAttendanceResponse {
+  percentage: number;
+  held: number;
+  attended: number;
+  sessions: MyAttendanceSession[];
+}

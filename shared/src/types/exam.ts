@@ -35,6 +35,7 @@ export interface ExamRow {
   story: string | null;
   share_token: string;
   created_at: string;
+  semester_id: number;
 }
 
 // Exam with questions parsed.
@@ -59,11 +60,16 @@ export interface ExamUpdateInput extends Omit<ExamInput, 'starts_at' | 'ends_at'
   ends_at: string | null;
 }
 
-// POST /exams (201) and PUT /exams/:id (200)
+// POST /exams (201)
 export interface CreateExamResult {
   id: number;
   title: string;
   share_token: string;
+}
+
+// PUT /exams/:id (200)
+export interface UpdateExamResult extends CreateExamResult {
+  regraded?: number;
 }
 
 // GET /exams item.
@@ -74,6 +80,7 @@ export interface ExamListItem {
   ends_at: string | null;
   share_token: string;
   created_at: string;
+  semester_id: number;
   submission_count: number;
 }
 
@@ -115,9 +122,25 @@ export interface ExamSubmissionRow {
   submitted_at: string;
 }
 
+export interface ExamAnalysisQuestion {
+  index: number;
+  question: string;
+  marks: number;
+  answered: number;
+  correct: number;
+  percent_correct: number | null;
+  option_counts: number[];
+  correct_options: number[];
+}
+
+export interface ExamAnalysis {
+  submission_count: number;
+  questions: ExamAnalysisQuestion[];
+}
+
 export type SubmittedAnswer = number | number[] | null;
 
-// Body of POST /exams/:token/submit. Multiple-choice entries use arrays.
+// Body of POST /exams/:token/submit. Multiple-choice entries use arrays; unanswered entries use null.
 export interface SubmitExamInput {
   roll_number: string;
   answers: SubmittedAnswer[];

@@ -12,7 +12,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     setError('');
-    api.getDashboard(section || undefined).then(setRows).catch((err: Error) => setError(err.message));
+    api.getDashboard(section || undefined).then((data) => setRows(data.rows)).catch((err: Error) => setError(err.message));
   }, [section]);
 
   return (
