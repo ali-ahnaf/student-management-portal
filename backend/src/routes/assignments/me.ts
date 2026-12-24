@@ -15,6 +15,11 @@ async function getStudentSemesterId(req: Parameters<typeof requireStudent>[0]): 
 
 router.get('/me/assignments', requireStudent, async (req, res) => {
   const semesterId = await getStudentSemesterId(req);
+  const studentId = req.user.student_id;
+
+  if (typeof studentId !== 'number') {
+    return createReply(res, 403, { error: 'Link your roll number first' });
+  }
 
   if (semesterId === null) return createReply(res, 200, { data: [] });
 
@@ -29,10 +34,10 @@ router.get('/me/assignments', requireStudent, async (req, res) => {
   for (const assignment of assignments) {
     const submission = await submissionRepo.findOneBy({
       assignment_id: assignment.id,
-      student_id: req.user.student_id!,
+      student_id: studentId,
     });
 
-    data.push({ ...assignment, submission: submission as StudentAssignment['submission'] });
+    data.push({ ...assignment, submission });
   }
 
   return createReply(res, 200, { data });
@@ -40,7 +45,13 @@ router.get('/me/assignments', requireStudent, async (req, res) => {
 
 router.get('/me/assignments/:id', requireStudent, async (req, res) => {
   const semesterId = await getStudentSemesterId(req);
+  const studentId = req.user.student_id;
   const id = Number(req.params.id);
+
+  if (typeof studentId !== 'number') {
+    return createReply(res, 403, { error: 'Link your roll number first' });
+  }
+
   const assignment = await req.app.locals.db.getRepository(AssignmentEntity).findOneBy({
     id,
     semester_id: semesterId ?? -1,
@@ -50,7 +61,7 @@ router.get('/me/assignments/:id', requireStudent, async (req, res) => {
 
   const submission = await req.app.locals.db.getRepository(AssignmentSubmissionEntity).findOneBy({
     assignment_id: assignment.id,
-    student_id: req.user.student_id!,
+    student_id: studentId,
   });
 
   return createReply(res, 200, { data: { ...assignment, submission } });

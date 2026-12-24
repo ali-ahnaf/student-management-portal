@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import Joi from 'joi';
-import { checkLateness, createReply, type AssignmentSubmission } from 'portal-shared';
+import { checkLateness, createReply } from 'portal-shared';
 import { AssignmentEntity, AssignmentSubmissionEntity } from '../../schemas';
 import { requireStudent } from '../../middleware/auth';
 
@@ -16,6 +16,11 @@ const router = Router();
 router.post('/assignments/:id/submission', requireStudent, async (req, res) => {
   const { db } = req.app.locals;
   const studentId = req.user.student_id;
+
+  if (typeof studentId !== 'number') {
+    return createReply(res, 403, { error: 'Link your roll number first' });
+  }
+
   const assignmentId = Number(req.params.id);
 
   if (!Number.isInteger(assignmentId)) {
@@ -71,7 +76,7 @@ router.post('/assignments/:id/submission', requireStudent, async (req, res) => {
   const submissions = db.getRepository(AssignmentSubmissionEntity);
   const existing = await submissions.findOneBy({
     assignment_id: assignment.id,
-    student_id: studentId!,
+    student_id: studentId,
   });
 
   if (existing) {
@@ -95,15 +100,14 @@ router.post('/assignments/:id/submission', requireStudent, async (req, res) => {
     });
 
     const updated = await submissions.findOneByOrFail({ id: existing.id });
-    const data = updated as unknown as AssignmentSubmission;
 
-    return createReply(res, 200, { data });
+    return createReply(res, 200, { data: updated });
   }
 
   try {
     const result = await submissions.insert({
       assignment_id: assignment.id,
-      student_id: studentId!,
+      student_id: studentId,
       team_id: null,
       url: value.url,
       file_path: null,
@@ -114,9 +118,8 @@ router.post('/assignments/:id/submission', requireStudent, async (req, res) => {
     });
 
     const created = await submissions.findOneByOrFail({ id: result.identifiers[0].id });
-    const data = created as unknown as AssignmentSubmission;
 
-    return createReply(res, 201, { data });
+    return createReply(res, 201, { data: created });
   } catch (err) {
     if ((err as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE') {
       return createReply(res, 409, { error: 'This submission is locked' });

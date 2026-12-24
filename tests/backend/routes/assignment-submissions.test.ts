@@ -92,6 +92,18 @@ describe('POST /api/assignments/:id/submission', () => {
     );
   });
 
+  it('rejects URLs longer than 2048 characters', async () => {
+    const assignment = await createAssignment({
+      due_at: new Date(Date.now() + 60_000).toISOString(),
+    });
+    const url = `https://example.com/${'a'.repeat(2048)}`;
+
+    expectFailure(
+      await studentAgent.post(`/api/assignments/${assignment.id}/submission`).send({ url }),
+      400,
+    );
+  });
+
   it('saves a late penalty', async () => {
     const assignment = await createAssignment({
       due_at: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString(),
