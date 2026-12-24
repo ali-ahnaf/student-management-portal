@@ -1,7 +1,7 @@
 import Joi from 'joi';
 import { Router } from 'express';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
-import { createReply, gradeSubmission, type Question, type SubmitExamResult } from 'portal-shared';
+import { createReply, gradeSubmission, parseQuestions, type SubmitExamResult } from 'portal-shared';
 import { ExamEntity, ExamSubmissionEntity, StudentEntity } from '../../schemas';
 import { SUBMIT_GRACE_SECONDS, notOpenYet, remainingSeconds } from '../../util/exam-timer';
 
@@ -14,8 +14,14 @@ const bodySchema = Joi.object({
     'string.empty': 'roll_number is required',
     'any.invalid': 'roll_number is required',
   }),
-  // answers[i] is the chosen option index, or null for an unanswered question
-  answers: Joi.array().items(Joi.number().integer().allow(null)).allow(null),
+  // answers[i] is an index, an index list, or null for an unanswered question
+  answers: Joi.array().items(
+    Joi.alternatives().try(
+      Joi.number().integer(),
+      Joi.array().items(Joi.number().integer()),
+      Joi.valid(null),
+    ),
+  ).allow(null),
 }).unknown(true);
 
 // 200/min per-IP is generous enough to absorb a whole class (20-25
@@ -80,7 +86,7 @@ router.post('/exams/:token/submit', submitLimiter, submitPerRollLimiter, async (
 
   if (remaining !== null && remaining < -SUBMIT_GRACE_SECONDS) return createReply(res, 403, { error: 'Time is up for this exam' });
 
-  const questions: Question[] = JSON.parse(exam.questions);
+  const questions = parseQuestions(exam.questions);
   const { score, maxScore } = gradeSubmission(questions, answers);
 
   try {

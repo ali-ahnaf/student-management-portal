@@ -10,5 +10,26 @@ export default defineConfig({
       'tests/frontend/**/*.test.tsx'],
     // Sets the admin credentials before any app module loads (login.ts reads them at import time).
     setupFiles: ['tests/backend/setup.ts'],
+    // two separate test groups, each with its own settings
+    projects: [
+      {
+        test: {
+          name: 'backend',
+          environment: 'node', // no fake browser
+          include: ['tests/backend/**/*.test.ts', 'tests/shared/**/*.test.ts'],
+          // Sets the admin credentials before any app module loads (login.ts reads them at import time).
+          setupFiles: ['tests/backend/setup.ts'],
+        },
+      },
+      {
+       oxc: { jsx: { runtime: 'automatic' } }, // JSX without importing React
+        test: {
+          name: 'frontend',
+          environment: 'jsdom', // fake browser
+          include: ['tests/frontend/**/*.test.{ts,tsx}'],
+          setupFiles: ['tests/frontend/setup.ts'],
+        },
+      },
+    ],
   },
 });
