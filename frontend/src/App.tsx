@@ -124,12 +124,18 @@ export default function App() {
           <Route
             path="/login"
             element={
-              <LoginPage
-                onLogin={async () => {
-                  const currentUser = await api.me();
-                  setMe(currentUser);
-                }}
-              />
+              me === undefined ? (
+                <p>Loading...</p>
+              ) : me?.role === "admin" ? (
+                <Navigate to="/dashboard" replace />
+              ) : (
+                <LoginPage
+                  onLogin={async () => {
+                    const currentUser = await api.me();
+                    setMe(currentUser);
+                  }}
+                />
+              )
             }
           />
 
