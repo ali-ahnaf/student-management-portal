@@ -44,7 +44,7 @@ export default defineConfig({
       },
     },
     {
-      command: `npx vite --config ../tests/e2e/vite.e2e.config.ts --host 127.0.0.1 --port ${WEB_PORT} --strictPort`,
+      command: `npx vite --config ../tests/e2e/vite.e2e.config.mts --host 127.0.0.1 --port ${WEB_PORT} --strictPort`,
       cwd: path.join(root, 'frontend'),
       url: WEB_URL,
       reuseExistingServer: false,

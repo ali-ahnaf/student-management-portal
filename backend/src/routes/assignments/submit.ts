@@ -3,6 +3,7 @@ import Joi from 'joi';
 import { checkAssignmentLateness, createReply } from 'portal-shared';
 import { AssignmentEntity, AssignmentSubmissionEntity } from '../../schemas';
 import { requireStudent } from '../../middleware/auth';
+import { getActiveSemester } from '../../util/semester';
 
 const bodySchema = Joi.object({
   url: Joi.string().required().max(2048).messages({
@@ -31,11 +32,9 @@ router.post('/assignments/:id/submission', requireStudent, async (req, res) => {
 
   if (!assignment) return createReply(res, 404, { error: 'Assignment not found' });
 
-  const activeSemester = await db.query(
-    'SELECT id FROM semesters WHERE is_active = 1 LIMIT 1',
-  );
+  const activeSemester = await getActiveSemester(db);
 
-  if (activeSemester.length === 0 || assignment.semester_id !== Number(activeSemester[0].id)) {
+  if (!activeSemester || assignment.semester_id !== activeSemester.id) {
     return createReply(res, 404, { error: 'Assignment not found' });
   }
 
@@ -59,7 +58,7 @@ router.post('/assignments/:id/submission', requireStudent, async (req, res) => {
     return createReply(res, 400, { error: 'url must be a valid https URL' });
   }
 
-  if (url.protocol !== 'https:' || value.url.length > 2048) {
+  if (url.protocol !== 'https:') {
     return createReply(res, 400, { error: 'url must be a valid https URL' });
   }
 
