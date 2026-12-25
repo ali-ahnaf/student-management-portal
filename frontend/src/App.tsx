@@ -21,7 +21,7 @@ import Nav from "./components/Nav";
 import ErrorBoundary from "./components/ErrorBoundary";
 import StudentAssignmentsPage from "./pages/StudentAssignmentsPage";
 import StudentAssignmentDetailPage from "./pages/StudentAssignmentDetailPage";
-
+import PageTitle from "./components/PageTitle";
 function ProtectedRoute({
   role,
   children,
@@ -67,6 +67,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <ErrorBoundary>
+        <PageTitle />
         <Routes>
           <Route
             path="/attendance"
