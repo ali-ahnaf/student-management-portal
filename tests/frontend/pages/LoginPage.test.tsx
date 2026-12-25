@@ -12,7 +12,10 @@ beforeEach(() => {
 
 describe('LoginPage', () => {
   it('renders the instructor login form and the Sign in with Google link', () => {
-    renderWithRouter(<LoginPage onLogin={vi.fn()} />, { route: '/login', path: '/login' });
+    renderWithRouter(<LoginPage onLogin={vi.fn()} />, {
+      route: '/login',
+      path: '/login',
+    });
 
     expect(screen.getByRole('heading', { name: /Instructor Login/ })).toBeInTheDocument();
     expect(screen.getByPlaceholderText('Username')).toBeInTheDocument();
@@ -22,6 +25,57 @@ describe('LoginPage', () => {
     const googleLink = screen.getByRole('link', { name: 'Sign in with Google' });
     expect(googleLink).toHaveAttribute('href', '/api/auth/google');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('shows and hides the password when the toggle is clicked', async () => {
+    const { user } = renderWithRouter(
+      <LoginPage onLogin={vi.fn()} />,
+      { route: '/login', path: '/login' },
+    );
+
+    const passwordInput = screen.getByPlaceholderText('Password');
+
+    expect(passwordInput).toHaveAttribute('type', 'password');
+
+    await user.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(passwordInput).toHaveAttribute('type', 'text');
+
+    await user.click(screen.getByRole('button', { name: 'Hide password' }));
+    expect(passwordInput).toHaveAttribute('type', 'password');
+  });
+
+  it('disables the login button while the login request is in progress', async () => {
+    let finishLogin!: () => void;
+
+    mockedApi.login.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishLogin = resolve;
+        }),
+    );
+
+    const onLogin = vi.fn().mockResolvedValue(undefined);
+
+    const { user } = renderWithRouter(
+      <LoginPage onLogin={onLogin} />,
+      { route: '/login', path: '/login' },
+    );
+
+    await user.type(screen.getByPlaceholderText('Username'), 'prof');
+    await user.type(screen.getByPlaceholderText('Password'), 'secret');
+    await user.click(screen.getByRole('button', { name: 'Log in' }));
+
+    const loadingButton = await screen.findByRole('button', {
+      name: 'Logging in...',
+    });
+
+    expect(loadingButton).toBeDisabled();
+
+    finishLogin();
+
+    await waitFor(() => {
+      expect(onLogin).toHaveBeenCalledTimes(1);
+    });
   });
 
   it.each([
