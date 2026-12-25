@@ -48,12 +48,12 @@ const [hardCutoffAt, setHardCutoffAt] = useState('');
 
   useEffect(load, []);
 
-  function openForm(assignment?: Assignment) {
+  function openForm(assignment?: Assignment, duplicate = false) {
     setFormError('');
-    setEditing(assignment ?? null);
+    setEditing(duplicate ? null : assignment ?? null);
     setTitle(assignment?.title ?? '');
     setDescription(assignment?.description ?? '');
-    setDueAt(assignment ? toLocal(assignment.due_at) : '');
+    setDueAt(assignment && !duplicate ? toLocal(assignment.due_at) : '');
     setMaxMarks(assignment ? String(assignment.max_marks) : '10');
     setIsTeam(assignment?.is_team ?? false);
     setSubmissionType(assignment?.submission_type ?? 'link');
@@ -266,6 +266,7 @@ hard_cutoff_at: hardCutoffAt ? toIso(hardCutoffAt) : null,
                    : ''}
                   </span>
                 <button type="button" className="btn-ghost spacer" disabled={busy} onClick={() => openForm(assignment)}>Edit</button>
+                <button type="button" className="btn-ghost" disabled={busy} onClick={() => openForm(assignment, true)}>Duplicate</button>
                 <button type="button" className="btn-ghost" disabled={busy} onClick={() => openDelete(assignment)}>Delete</button>
               </li>
             ))}
