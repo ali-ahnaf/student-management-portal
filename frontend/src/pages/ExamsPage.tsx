@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { gradingChanged, type Exam, type ExamListItem, type Question } from 'portal-shared';
 import { api } from '../api';
 import ExamQuestionEditor, { emptyQuestion } from '../components/ExamQuestionEditor';
+import CopyLinkButton from '../components/CopyLinkButton';
 
 export const fmtDateTime = (iso: string) => new Date(iso).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -191,6 +192,7 @@ export default function ExamsPage() {
               <span className="meta">{e.submission_count} submissions</span>
               {e.starts_at && e.ends_at && <span className="meta">{fmtDateTime(e.starts_at)} to {fmtDateTime(e.ends_at)}</span>}
               <code>/exam/{e.share_token}</code>
+              <CopyLinkButton shareToken={e.share_token} />
               <button type="button" className="btn-ghost spacer" disabled={busy} onClick={() => edit(e.id)}>Edit</button>
               <button type="button" className="btn-ghost" disabled={busy} onClick={() => useAsCopy(e.id)}>Use as copy</button>
               <Link className="btn-ghost export-link" to={`/exams/${e.id}/submissions`}>View submissions</Link>
