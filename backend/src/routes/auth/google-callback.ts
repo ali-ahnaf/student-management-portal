@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { createReply } from 'portal-shared';
+import { getGoogleConfig } from '../../env';
 import { UserEntity } from '../../schemas';
+import { isAllowedEmailDomain } from '../../util/email-domain';
 import {
   GOOGLE_TOKEN_URL,
   VALID_ISSUERS,
@@ -101,6 +103,10 @@ router.get('/auth/google/callback', googleAuthLimiter, async (req, res) => {
 
   if (!googleSub || !email) {
     return res.redirect(302, '/login?error=google_failed');
+  }
+
+  if (!isAllowedEmailDomain(email, getGoogleConfig().allowedEmailDomains)) {
+    return res.redirect(302, '/login?error=domain_not_allowed');
   }
 
   const userRepo = req.app.locals.db.getRepository(UserEntity);

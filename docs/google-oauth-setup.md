@@ -59,7 +59,9 @@ GOOGLE_REDIRECT_URI=http://localhost:5173/api/auth/google/callback
 ALLOWED_EMAIL_DOMAINS=example.edu
 ```
 
-Replace `GOOGLE_CLIENT_ID` with the **Client ID** and `GOOGLE_CLIENT_SECRET` with the **Client secret** from the same web client. Keep `GOOGLE_REDIRECT_URI` identical to the registered URI. For multiple domains, use a value such as `example.edu,other.edu`. AUTH-05 implements domain restrictions.
+Replace `GOOGLE_CLIENT_ID` with the **Client ID** and `GOOGLE_CLIENT_SECRET` with the **Client secret** from the same web client. Keep `GOOGLE_REDIRECT_URI` identical to the registered URI. For multiple domains, use a value such as `example.edu,other.edu`.
+
+`ALLOWED_EMAIL_DOMAINS` controls which Google accounts can sign in. It is a comma-separated list of domains without `@`; surrounding whitespace is ignored and domains are compared without regard to case. Matching is exact, so `student@example.edu` is allowed by `example.edu`, but `student@mail.example.edu` is not unless `mail.example.edu` is also listed. An empty or unset value rejects every Google account, which is the safe default. The login page does not disclose the configured domains to rejected users.
 
 Keep real credentials in your private `backend/.env` only. Never include real IDs or secrets in Git, examples, tests, screenshots, issues, or pull requests. If a secret is exposed, disable and delete it in **Clients**, create a replacement, and update your local file.
 
