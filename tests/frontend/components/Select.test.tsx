@@ -24,7 +24,7 @@ function setup() {
     />,
   );
 
-  const trigger = screen.getByRole("button", {
+  const trigger = screen.getByRole("combobox", {
     name: "Choose fruit",
   });
 
@@ -287,7 +287,7 @@ describe("Select component", () => {
 
     render(<ControlledSelect />);
 
-    const trigger = screen.getByRole("button", {
+    const trigger = screen.getByRole("combobox", {
       name: "Choose fruit",
     });
 

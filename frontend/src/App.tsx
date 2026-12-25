@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState, type ReactNode } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import type { MeResponse, Role } from "portal-shared";
@@ -129,12 +130,14 @@ export default function App() {
               ) : me?.role === "admin" ? (
                 <Navigate to="/dashboard" replace />
               ) : (
-                <LoginPage
-                  onLogin={async () => {
-                    const currentUser = await api.me();
-                    setMe(currentUser);
-                  }}
-                />
+                <main>
+                  <LoginPage
+                    onLogin={async () => {
+                      const currentUser = await api.me();
+                      setMe(currentUser);
+                    }}
+                  />
+                </main>
               )
             }
           />

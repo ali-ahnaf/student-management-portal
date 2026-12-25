@@ -4,7 +4,7 @@ import type { ExamPublic } from 'portal-shared';
 
 vi.mock('../../../frontend/src/api');
 
-import { mockedApi, renderWithRouter } from '../helpers';
+import { mockedApi, renderWithRouter, stubDialog } from '../helpers';
 import ExamPage from '../../../frontend/src/pages/ExamPage';
 import { makeExamPublic } from '../fixtures';
 
@@ -39,6 +39,7 @@ function expectNoAnswersChecked() {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  stubDialog();
   localStorage.clear();
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.setSystemTime(new Date('2026-12-24T12:00:00.000Z'));
@@ -63,6 +64,23 @@ describe('ExamPage timer and autosave', () => {
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(within(timer).getByText('01:29')).toBeInTheDocument();
+  });
+
+  it('highlights and announces once when 60 seconds remain', async () => {
+    await startExam(90);
+
+    const timer = screen.getByRole('timer');
+    expect(timer).not.toHaveClass('exam-timer--low');
+
+    await vi.advanceTimersByTimeAsync(30000);
+
+    expect(timer).toHaveClass('exam-timer--low');
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.getByRole('status')).toHaveTextContent('Low time: 60 seconds remaining.');
+
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(screen.getAllByRole('status')).toHaveLength(1);
   });
 
   it('counts elapsed time up when there is no deadline', async () => {
@@ -181,9 +199,32 @@ describe('ExamPage timer and autosave', () => {
     await view.user.click(screen.getByRole('radio', { name: 'Yes' }));
 
     await view.user.click(screen.getByRole('button', { name: 'Submit Exam' }));
+    await view.user.click(screen.getByRole('button', { name: 'Yes, submit' }));
     await screen.findByText('Your score: 1 / 1');
 
     expect(localStorage.getItem(`exam-answers:${token}:${roll}`)).toBeNull();
+  });
+
+  it('shows the unanswered count and submits only after confirmation', async () => {
+    const view = await startExam(90);
+
+    await view.user.click(screen.getByRole('button', { name: 'Submit Exam' }));
+
+    expect(screen.getByText('Unanswered questions: 1')).toBeInTheDocument();
+    expect(mockedApi.submitExam).not.toHaveBeenCalled();
+
+    await view.user.click(screen.getByRole('button', { name: 'Yes, submit' }));
+
+    expect(mockedApi.submitExam).toHaveBeenCalledTimes(1);
+  });
+
+  it('auto-submits at time up while the dialog is open', async () => {
+    const view = await startExam(3);
+    await view.user.click(screen.getByRole('button', { name: 'Submit Exam' }));
+
+    await vi.advanceTimersByTimeAsync(3000);
+
+    expect(mockedApi.submitExam).toHaveBeenCalledTimes(1);
   });
 
   it('leaves no timers after the result is shown', async () => {

@@ -23,10 +23,10 @@ let spies: ReturnType<typeof stubDialog>;
 const formDialog = () =>
   screen.getByText(/^(Add|Edit) student$/, { selector: 'h2' }).closest('dialog')!;
 
-// The custom Select renders a button named by its label; its text is the selected value.
+// The custom Select renders a combobox named by its label; its text is the selected value.
 // Exact names: the roster filter is "Section", the form select is "Student section".
-const filterSection = () => screen.getByRole('button', { name: 'Section' });
-const formSection = () => within(formDialog()).getByRole('button', { name: 'Student section' });
+const filterSection = () => screen.getByRole('combobox', { name: 'Section' });
+const formSection = () => within(formDialog()).getByRole('combobox', { name: 'Student section' });
 
 const fields = {
   roll: () => within(formDialog()).getByPlaceholderText('Roll number'),

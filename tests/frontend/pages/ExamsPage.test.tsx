@@ -73,6 +73,9 @@ describe("ExamsPage", () => {
     expect(first.getByText("12 submissions")).toBeInTheDocument();
     expect(first.getByText("/exam/mid-123")).toBeInTheDocument();
     expect(
+      first.getByRole("button", { name: "Copy exam link" }),
+    ).toBeInTheDocument();
+    expect(
       first.getByRole("link", { name: "View submissions" }),
     ).toHaveAttribute("href", "/exams/10/submissions");
     const firstExport = first.getByRole("link", { name: "Export" });

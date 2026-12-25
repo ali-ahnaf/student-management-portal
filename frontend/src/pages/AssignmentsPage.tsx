@@ -30,6 +30,9 @@ export default function AssignmentsPage() {
   const [maxMarks, setMaxMarks] = useState('10');
   const [isTeam, setIsTeam] = useState(false);
   const [submissionType, setSubmissionType] = useState<SubmissionType>('link');
+  //ASG3
+  const [latePenalty, setLatePenalty] = useState('0');
+const [hardCutoffAt, setHardCutoffAt] = useState('');
   const [toDelete, setToDelete] = useState<Assignment | null>(null);
   const formRef = useRef<HTMLDialogElement>(null);
   const deleteRef = useRef<HTMLDialogElement>(null);
@@ -45,15 +48,24 @@ export default function AssignmentsPage() {
 
   useEffect(load, []);
 
-  function openForm(assignment?: Assignment) {
+  function openForm(assignment?: Assignment, duplicate = false) {
     setFormError('');
-    setEditing(assignment ?? null);
+    setEditing(duplicate ? null : assignment ?? null);
     setTitle(assignment?.title ?? '');
     setDescription(assignment?.description ?? '');
-    setDueAt(assignment ? toLocal(assignment.due_at) : '');
+    setDueAt(assignment && !duplicate ? toLocal(assignment.due_at) : '');
     setMaxMarks(assignment ? String(assignment.max_marks) : '10');
     setIsTeam(assignment?.is_team ?? false);
     setSubmissionType(assignment?.submission_type ?? 'link');
+    setLatePenalty(
+    assignment ? String(assignment.late_penalty_percent_per_day ?? 0) : '0'
+  );
+
+  setHardCutoffAt(
+    assignment?.hard_cutoff_at
+      ? toLocal(assignment.hard_cutoff_at)
+      : ''
+  );
     formRef.current?.showModal();
   }
 
@@ -75,7 +87,10 @@ export default function AssignmentsPage() {
       due_at: editing && dueAt === toLocal(editing.due_at) ? editing.due_at : toIso(dueAt),
       max_marks: Number(maxMarks),
       is_team: isTeam,
+      //ASG3
       submission_type: submissionType,
+      late_penalty_percent_per_day: Number(latePenalty),
+hard_cutoff_at: hardCutoffAt ? toIso(hardCutoffAt) : null,
     };
 
     try {
@@ -128,6 +143,7 @@ export default function AssignmentsPage() {
               <span className="field-label">Title</span>
               <input name="title" autoComplete="off" disabled={busy} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" required />
             </label>
+            
             <label className="field">
               <span className="field-label">Due date</span>
               <input name="due_at" disabled={busy} type="datetime-local" value={dueAt} onChange={(e) => setDueAt(e.target.value)} required />
@@ -144,16 +160,62 @@ export default function AssignmentsPage() {
               <input name="is_team" disabled={busy} type="checkbox" checked={isTeam} onChange={(e) => setIsTeam(e.target.checked)} />
               Team assignment
             </label>
+            
+             <label className="field">
+              <span className="field-label">Late Penalty (% per day)</span>
+              <input
+                type="number"
+                name="late_penalty_percent_per_day"
+                min={0}
+                max={100}
+                step={0.1}
+                disabled={busy}
+                value={latePenalty}
+                onChange={(e) => setLatePenalty(e.target.value)}
+                required
+              />
+            </label>
+              
+            <div className="field">
+  <span className="field-label">Hard Cutoff (Optional)</span>
+  <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+    <input
+      type="datetime-local"
+      name="hard_cutoff_at"
+      disabled={busy}
+      value={hardCutoffAt}
+      onChange={(e) => setHardCutoffAt(e.target.value)}
+    />
+    {hardCutoffAt && (
+      <button
+        type="button"
+        className="btn-ghost"
+        disabled={busy}
+        onClick={() => setHardCutoffAt('')}
+      >
+        Clear
+      </button>
+    )}
+  </div>
+</div>
+
+            
+
           </div>
+
+          
           <div className="assignment-markdown">
             <label>
               <span className="field-label">Description (markdown)</span>
               <textarea name="description" autoComplete="off" disabled={busy} rows={10} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Description in markdown" />
             </label>
+            
             <div>
               <span className="field-label">Preview</span>
+              
               <div className="markdown-preview" role="region" aria-label="Markdown preview">
                 <Markdown>{description}</Markdown>
+                
               </div>
             </div>
           </div>
@@ -195,7 +257,16 @@ export default function AssignmentsPage() {
                 <span className="meta">{assignment.is_team ? 'Team' : 'Individual'}</span>
                 <span className="meta">{assignment.submission_type === 'file' ? 'File' : 'Link'}</span>
                 <span className="meta">{assignment.max_marks} marks</span>
+                <span className="meta">
+               {assignment.late_penalty_percent_per_day > 0
+               ? `Late: ${assignment.late_penalty_percent_per_day}% per day`
+                    : 'No late penalty'}
+                   {assignment.hard_cutoff_at
+                  ? `, closes ${fmtDateTime(assignment.hard_cutoff_at)}`
+                   : ''}
+                  </span>
                 <button type="button" className="btn-ghost spacer" disabled={busy} onClick={() => openForm(assignment)}>Edit</button>
+                <button type="button" className="btn-ghost" disabled={busy} onClick={() => openForm(assignment, true)}>Duplicate</button>
                 <button type="button" className="btn-ghost" disabled={busy} onClick={() => openDelete(assignment)}>Delete</button>
               </li>
             ))}

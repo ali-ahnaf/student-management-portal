@@ -16,6 +16,7 @@ const assignmentFields = {
     'string.empty': 'due_at must be an ISO 8601 date-time',
     'string.isoDate': 'due_at must be an ISO 8601 date-time',
   }),
+
   max_marks: Joi.number().integer().min(1).required().messages({
     'any.required': 'max_marks is required',
     'number.base': 'max_marks must be a positive integer',
@@ -32,6 +33,13 @@ const assignmentFields = {
     'string.base': 'submission_type must be either link or file',
     'string.empty': 'submission_type must be either link or file',
   }),
+   
+
+  hard_cutoff_at: Joi.string()
+    .isoDate()
+    .allow(null)
+    .optional(),
+  
 };
 
 export const createAssignmentSchema = Joi.object({
@@ -40,7 +48,61 @@ export const createAssignmentSchema = Joi.object({
     'number.integer': 'semester_id must be a positive integer',
     'number.min': 'semester_id must be a positive integer',
   }),
+  
+  
   ...assignmentFields,
-}).unknown(true);
+   late_penalty_percent_per_day: Joi.number()
+  .min(0)
+  .max(100)
+  .default(0)
+  .messages({
+  'number.min': 'late_penalty_percent_per_day',
+  'number.max': 'late_penalty_percent_per_day',
+  'number.base': 'late_penalty_percent_per_day',
+}),
+}).unknown(true).custom((value, helpers) => {
+  if (
+    value.hard_cutoff_at &&
+    Date.parse(value.hard_cutoff_at) <= Date.parse(value.due_at)
+  ) {
+    return helpers.error('any.custom');
+  }
 
-export const updateAssignmentSchema = Joi.object(assignmentFields).unknown(true);
+  return value;
+}).messages({
+  'any.custom': 'hard_cutoff_at must be after due_at',
+});
+const updateAssignmentFields = {
+  ...assignmentFields,
+  title: assignmentFields.title.optional(),
+  due_at: assignmentFields.due_at.optional(),
+  max_marks: assignmentFields.max_marks.optional(),
+  is_team: assignmentFields.is_team.optional(),
+  submission_type: assignmentFields.submission_type.optional(),
+  late_penalty_percent_per_day: Joi.number()
+    .min(0)
+    .max(100)
+    .optional()
+  
+  .messages({
+  'number.min': 'late_penalty_percent_per_day',
+  'number.max': 'late_penalty_percent_per_day',
+  'number.base': 'late_penalty_percent_per_day',
+}),
+};
+
+export const updateAssignmentSchema = Joi.object(updateAssignmentFields)
+  .unknown(true)
+  .custom((value, helpers) => {
+    if (
+      value.hard_cutoff_at && value.due_at&&
+      Date.parse(value.hard_cutoff_at) <= Date.parse(value.due_at)
+    ) {
+      return helpers.error('any.custom');
+    }
+
+    return value;
+  })
+  .messages({
+    'any.custom': 'hard_cutoff_at must be after due_at',
+  });

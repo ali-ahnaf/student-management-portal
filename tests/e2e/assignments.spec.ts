@@ -67,3 +67,34 @@ test('shows validation error for whitespace-only title', async ({ page }) => {
   await dialog(page).getByRole('button', { name: 'Create' }).click();
   await expect(dialog(page).getByRole('alert')).toContainText('title must be a non-empty string');
 });
+
+test('duplicates an assignment through create with no due date prefilled', async ({ page }) => {
+  await page.getByRole('button', { name: 'Add assignment' }).click();
+  await dialog(page).getByLabel('Title').fill('E2E Source Assignment');
+  await dialog(page).getByLabel('Due date').fill('2099-06-15T14:30');
+  await dialog(page).getByLabel('Max marks').fill('30');
+  await dialog(page).getByLabel('Description (markdown)').fill('Copied assignment details');
+  await dialog(page).getByRole('button', { name: 'Create' }).click();
+
+  const source = item(page, 'E2E Source Assignment');
+  await expect(source).toBeVisible();
+  await source.getByRole('button', { name: 'Duplicate' }).click();
+
+  const form = dialog(page);
+  await expect(form.getByRole('heading', { name: 'Create assignment' })).toBeVisible();
+  await expect(form.getByLabel('Title')).toHaveValue('E2E Source Assignment');
+  await expect(form.getByLabel('Due date')).toHaveValue('');
+  await expect(form.getByLabel('Max marks')).toHaveValue('30');
+  await expect(form.getByLabel('Description (markdown)')).toHaveValue('Copied assignment details');
+  await page.setViewportSize({ width: 1440, height: 1200 });
+  await page.screenshot({ path: 'tests/e2e/.tmp/assignment-duplicate-form.png', fullPage: true });
+
+  await form.getByLabel('Due date').fill('2099-07-15T14:30');
+  const createRequest = page.waitForRequest((request) =>
+    request.url().endsWith('/api/assignments') && request.method() === 'POST'
+  );
+  await form.getByRole('button', { name: 'Create' }).click();
+  await createRequest;
+
+  await expect(page.getByRole('listitem').filter({ hasText: 'E2E Source Assignment' })).toHaveCount(2);
+});

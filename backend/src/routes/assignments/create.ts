@@ -15,6 +15,14 @@ router.post('/assignments', requireAdmin, async (req, res) => {
   });
 
   if (error) return createReply(res, 400, { error: error.details[0].message });
+  if (
+  value.hard_cutoff_at &&
+  Date.parse(value.hard_cutoff_at) <= Date.parse(value.due_at)
+) {
+  return createReply(res, 400, {
+    error: 'hard_cutoff_at must be after due_at',
+  });
+}
 
   const semesterId = value.semester_id as number | undefined;
 
@@ -38,7 +46,15 @@ router.post('/assignments', requireAdmin, async (req, res) => {
     max_marks: value.max_marks,
     is_team: value.is_team,
     submission_type: value.submission_type,
+    
+    
+    late_penalty_percent_per_day: value.late_penalty_percent_per_day ?? 0,
+    hard_cutoff_at: value.hard_cutoff_at
+      ? new Date(value.hard_cutoff_at).toISOString()
+      : null,
   });
+
+  
   const id: number = result.identifiers[0].id;
   const row = await assignments.findOneByOrFail({ id });
 

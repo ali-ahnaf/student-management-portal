@@ -1,3 +1,4 @@
+
 export type SubmissionType = 'link' | 'file';
 
 export interface Assignment {
@@ -26,17 +27,6 @@ export interface AssignmentCreateInput {
   hard_cutoff_at?: string | null;
 }
 
-export interface AssignmentUpdateInput {
-  title: string;
-  description: string;
-  due_at: string;
-  max_marks: number;
-  is_team: boolean;
-  submission_type: SubmissionType;
-  late_penalty_percent_per_day?: number;
-  hard_cutoff_at?: string | null;
-}
-
 export interface AssignmentSubmission {
   id: number;
   assignment_id: number;
@@ -54,6 +44,7 @@ export interface StudentAssignment extends Assignment {
   submission: AssignmentSubmission | null;
 }
 
+
 export interface AssignmentInput {
   semester_id?: number;
   title: string;
@@ -65,6 +56,9 @@ export interface AssignmentInput {
   late_penalty_percent_per_day?: number;
   hard_cutoff_at?: string | null;
 }
+
+export type AssignmentUpdateInput = Omit<AssignmentInput, 'semester_id'>;
+
 
 export interface DeleteAssignmentResult {
   deleted: true;

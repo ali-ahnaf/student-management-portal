@@ -44,6 +44,9 @@ import type {
   Term,
   AssignmentSubmission,
   StudentAssignment,
+  CheckpointListItem,
+  CheckpointRow,
+  DeleteCheckpointResult,
 } from 'portal-shared';
 
 const BASE = '/api';
@@ -150,4 +153,21 @@ export const api = {
   getStudentAssignment: (id: number) => request<StudentAssignment>(`/me/assignments/${id}`),
   submitAssignmentLink: (id: number, url: string) =>
     request<AssignmentSubmission>(`/assignments/${id}/submission`, { method: 'POST', body: { url } }),
+
+  getCheckpoints: (semester_id?: number) => request<CheckpointListItem[]>(`/checkpoints${semester_id === undefined ? '' : `?semester_id=${semester_id}`}`),
+  createCheckpoint: (name: string, semester_id?: number) =>
+    request<CheckpointRow>('/checkpoints', {
+      method: 'POST',
+      body: { name, ...(semester_id === undefined ? {} : { semester_id }) },
+    }),
+  updateCheckpoint: (id: number, name: string) =>
+    request<CheckpointRow>(`/checkpoints/${id}`, {
+      method: 'PUT',
+      body: { name },
+    }),
+  deleteCheckpoint: (id: number, confirm = false) =>
+    request<DeleteCheckpointResult>(
+      `/checkpoints/${id}${confirm ? '?confirm=true' : ''}`,
+      { method: 'DELETE' },
+    ),
 };

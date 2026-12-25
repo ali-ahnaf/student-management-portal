@@ -16,13 +16,13 @@ router.get('/exams/:id/submissions', requireAdmin, async (req, res) => {
     .createQueryBuilder('es')
     .innerJoin(StudentEntity, 's', 's.id = es.student_id')
     .where('es.exam_id = :examId', { examId: exam.id })
-    .orderBy('s.roll_number')
     .select('s.roll_number', 'roll_number')
     .addSelect('s.name', 'name')
     .addSelect('es.score', 'score')
     .addSelect('es.submitted_at', 'submitted_at')
-    .getRawMany();
-
+    .getRawMany()
+    data.sort((a,b) => a.roll_number.localeCompare(b.roll_number, undefined, {numeric: true}));
+    
   return createReply(res, 200, { data });
 });
 

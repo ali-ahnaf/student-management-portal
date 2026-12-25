@@ -1,8 +1,9 @@
 import { Router } from 'express';
 import Joi from 'joi';
-import { checkLateness, createReply } from 'portal-shared';
+import { checkAssignmentLateness, createReply } from 'portal-shared';
 import { AssignmentEntity, AssignmentSubmissionEntity } from '../../schemas';
 import { requireStudent } from '../../middleware/auth';
+import { getActiveSemester } from '../../util/semester';
 
 const bodySchema = Joi.object({
   url: Joi.string().required().max(2048).messages({
@@ -31,11 +32,9 @@ router.post('/assignments/:id/submission', requireStudent, async (req, res) => {
 
   if (!assignment) return createReply(res, 404, { error: 'Assignment not found' });
 
-  const activeSemester = await db.query(
-    'SELECT id FROM semesters WHERE is_active = 1 LIMIT 1',
-  );
+  const activeSemester = await getActiveSemester(db);
 
-  if (activeSemester.length === 0 || assignment.semester_id !== Number(activeSemester[0].id)) {
+  if (!activeSemester || assignment.semester_id !== activeSemester.id) {
     return createReply(res, 404, { error: 'Assignment not found' });
   }
 
@@ -59,12 +58,12 @@ router.post('/assignments/:id/submission', requireStudent, async (req, res) => {
     return createReply(res, 400, { error: 'url must be a valid https URL' });
   }
 
-  if (url.protocol !== 'https:' || value.url.length > 2048) {
+  if (url.protocol !== 'https:') {
     return createReply(res, 400, { error: 'url must be a valid https URL' });
   }
 
   const submittedAt = new Date().toISOString();
-  const policy = checkLateness(assignment.due_at, submittedAt, {
+  const policy = checkAssignmentLateness(assignment.due_at, submittedAt, {
     late_penalty_percent_per_day: assignment.late_penalty_percent_per_day,
     hard_cutoff_at: assignment.hard_cutoff_at,
   });

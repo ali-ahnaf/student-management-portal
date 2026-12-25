@@ -92,15 +92,21 @@ describe('POST /api/assignments/:id/submission', () => {
     );
   });
 
-  it('rejects URLs longer than 2048 characters', async () => {
+  it('accepts a 2048-character HTTPS URL and rejects a longer URL', async () => {
     const assignment = await createAssignment({
       due_at: new Date(Date.now() + 60_000).toISOString(),
     });
-    const url = `https://example.com/${'a'.repeat(2048)}`;
+    const prefix = 'https://example.com/';
+    const accepted = `${prefix}${'a'.repeat(2048 - prefix.length)}`;
+    const rejected = `${accepted}x`;
 
     expectFailure(
-      await studentAgent.post(`/api/assignments/${assignment.id}/submission`).send({ url }),
+      await studentAgent.post(`/api/assignments/${assignment.id}/submission`).send({ url: rejected }),
       400,
+    );
+    expectSuccess(
+      await studentAgent.post(`/api/assignments/${assignment.id}/submission`).send({ url: accepted }),
+      201,
     );
   });
 

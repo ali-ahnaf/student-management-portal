@@ -210,6 +210,17 @@ describe('GET /api/exams/:id/submissions', () => {
     expect(typeof second.submitted_at).toBe('string');
   });
 
+    it('sorts roll numbers as numbers', async () => {
+    const exam = await createExam();
+    for (const roll of ['10', '2']) {
+      await insertStudent(t.db, roll);
+      await submit(exam.share_token, { roll_number: roll, answers: [1, 1] });
+    }
+
+    const data = expectSuccess(await t.admin.get(`/api/exams/${exam.id}/submissions`));
+    expect(data.map((r: { roll_number: string }) => r.roll_number)).toEqual(['2', '10']);
+  });
+
   it('returns 404 for a non-numeric exam id', async () => {
     expectFailure(await t.admin.get('/api/exams/abc/submissions'), 404, 'Exam not found');
   });

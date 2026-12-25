@@ -24,7 +24,7 @@ describe('SessionsPage start and close', () => {
 
     expect(await screen.findByRole('heading', { name: 'Sessions' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Section' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Section' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Close Session' })).not.toBeInTheDocument();
   });
 
@@ -49,7 +49,7 @@ describe('SessionsPage start and close', () => {
 
     await screen.findByRole('button', { name: 'Start' });
 
-    await user.click(screen.getByRole('button', { name: 'Section' }));
+    await user.click(screen.getByRole('combobox', { name: 'Section' }));
     await user.click(screen.getByRole('option', { name: SECTIONS[1] }));
 
     await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Morning Test');

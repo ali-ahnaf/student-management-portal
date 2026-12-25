@@ -19,11 +19,11 @@ router.get('/sessions/:id', requireAdmin, async (req, res) => {
     .createQueryBuilder('s')
     .leftJoin(AttendanceEntity, 'a', 'a.student_id = s.id AND a.session_id = :sessionId', { sessionId: session.id })
     .where('s.section = :section', { section: session.section })
-    .orderBy('s.roll_number')
     .select('s.roll_number', 'roll_number')
     .addSelect('a.id', 'marked')
     .getRawMany();
-
+    students.sort((a, b) => a.roll_number.localeCompare(b.roll_number, undefined, { numeric: true }));
+    
   const data: SessionDetail = {
     ...session,
     present: students.filter((s) => s.marked !== null).map((s) => s.roll_number),

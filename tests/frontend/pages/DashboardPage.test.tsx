@@ -87,7 +87,7 @@ describe('DashboardPage', () => {
       expect(mockedApi.getDashboard).toHaveBeenCalledWith(undefined);
     });
 
-    const filter = screen.getByRole('button', { name: 'Section filter' });
+    const filter = screen.getByRole('combobox', { name: 'Section filter' });
 
     await user.click(filter);
 
@@ -129,7 +129,7 @@ describe('DashboardPage', () => {
 
     expect(await screen.findByText('Dashboard failed')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Section filter' }));
+    await user.click(screen.getByRole('combobox', { name: 'Section filter' }));
     await user.click(screen.getByRole('option', { name: 'A2' }));
 
     await waitFor(() => {

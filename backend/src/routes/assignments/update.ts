@@ -25,6 +25,16 @@ router.put('/assignments/:id', requireAdmin, async (req, res) => {
     max_marks: value.max_marks,
     is_team: value.is_team,
     submission_type: value.submission_type,
+    //ASG3
+    ...(value.late_penalty_percent_per_day !== undefined && {
+  late_penalty_percent_per_day: value.late_penalty_percent_per_day,
+}),
+
+...(value.hard_cutoff_at !== undefined && {
+  hard_cutoff_at: value.hard_cutoff_at
+    ? new Date(value.hard_cutoff_at).toISOString()
+    : null,
+}),
   });
 
   if (affected === 0) return createReply(res, 404, { error: 'Assignment not found' });

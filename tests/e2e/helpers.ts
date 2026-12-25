@@ -58,6 +58,6 @@ export async function submitExam(request: APIRequestContext, token: string, roll
 
 // Pick an option in the custom Select (not a native <select>).
 export async function selectOption(scope: Page | Locator, label: string, option: string) {
-  await scope.getByRole('button', { name: label, exact: true }).click();
+  await scope.getByRole('combobox', { name: label, exact: true }).click();
   await scope.getByRole('option', { name: option, exact: true }).click();
 }

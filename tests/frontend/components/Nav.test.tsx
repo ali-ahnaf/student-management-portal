@@ -14,6 +14,7 @@ const links = [
   ['Assignments', '/assignments'],
   ['Course content', '/content'],
   ['My Assignments', '/me/assignments'],
+  ['Checkpoints', '/checkpoints'],
 ];
 
 const studentLinks = [

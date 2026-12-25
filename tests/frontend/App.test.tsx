@@ -29,7 +29,7 @@ describe("App login redirect", () => {
 
     vi.mocked(api.me).mockResolvedValue({
       role: "admin",
-      user_id: "test-instructor",
+     user_id: 123,
     });
   });
 

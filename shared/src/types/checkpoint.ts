@@ -26,3 +26,12 @@ export interface CheckpointCommentRow {
   student_id: number;
   comment: string;
 }
+
+export interface CheckpointListItem extends CheckpointRow {
+  items: RubricItemRow[];
+  max_total: number;
+}
+
+export interface DeleteCheckpointResult {
+  deleted: true;
+}

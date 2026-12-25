@@ -47,6 +47,10 @@ import getDashboard from './routes/dashboard/get';
 import { SqliteSessionStore } from './util/session-store';
 import submitAssignment from './routes/assignments/submit';
 import meAssignments from './routes/assignments/me';
+import listCheckpoints from './routes/checkpoints/list';
+import createCheckpoint from './routes/checkpoints/create';
+import updateCheckpoint from './routes/checkpoints/update';
+import removeCheckpoint from './routes/checkpoints/remove';
 import listLabs from './routes/labs/list';
 import updateLab from './routes/labs/update';
 import listMaterials from './routes/materials/list';
@@ -177,6 +181,10 @@ export function createApp(db: DataSource): Express {
 
   app.use('/api', submitAssignment);
   app.use('/api', meAssignments);
+  app.use('/api', listCheckpoints);
+  app.use('/api', createCheckpoint);
+  app.use('/api', updateCheckpoint);
+  app.use('/api', removeCheckpoint);
   app.use('/api', listLabs);
   app.use('/api', updateLab);
   app.use('/api', listMaterials);

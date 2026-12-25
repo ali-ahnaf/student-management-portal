@@ -57,7 +57,7 @@ describe('StudentsPage roster', () => {
     await roster().findByText('1001');
 
     mockedApi.getStudents.mockResolvedValue([makeStudent({ id: 4, roll_number: '4004', section: 'B2' })]);
-    await user.click(screen.getByRole('button', { name: 'Section' }));
+    await user.click(screen.getByRole('combobox', { name: 'Section' }));
     await user.click(screen.getByRole('option', { name: 'B2' }));
 
     expect(await roster().findByText('4004')).toBeInTheDocument();
@@ -115,7 +115,7 @@ describe('StudentsPage roster', () => {
     await roster().findByText('1001');
 
     mockedApi.getStudents.mockResolvedValue([]);
-    await user.click(screen.getByRole('button', { name: 'Section' }));
+    await user.click(screen.getByRole('combobox', { name: 'Section' }));
     await user.click(screen.getByRole('option', { name: 'B2' }));
 
     expect(await screen.findByText('No students found.')).toBeInTheDocument();

@@ -16,11 +16,11 @@ export default function MyAttendancePage() {
     api.myAttendance().then(setAttendance).catch((err: Error) => setError(err.message));
   }, []);
 
-  if (error) return <main className="centered-card"><h1>My attendance</h1><p className="error">{error}</p></main>;
-  if (!attendance) return <main className="centered-card"><h1>My attendance</h1><p>Loading...</p></main>;
+  if (error) return <div className="centered-card"><h1>My attendance</h1><p className="error">{error}</p></div>;
+  if (!attendance) return <div className="centered-card"><h1>My attendance</h1><p>Loading...</p></div>;
 
   return (
-    <main className="centered-card">
+    <div className="centered-card">
       <h1>My attendance</h1>
       {attendance.held === 0 ? (
         <p>No closed attendance sessions yet.</p>
@@ -45,6 +45,6 @@ export default function MyAttendancePage() {
           </div>
         </>
       )}
-    </main>
+    </div>
   );
 }

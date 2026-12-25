@@ -7,9 +7,9 @@ import { StudentEntity } from '../../schemas';
 
 const bulkCreateSchema = Joi.object({
   students: Joi.array().min(1).required().items({
-    roll_number: Joi.alternatives(Joi.string(), Joi.number()).required()
-      .messages({ 'alternatives.types': 'roll_number is required', 'alternatives.match': 'roll_number is required' }),
-    name: Joi.string().required(),
+    roll_number: Joi.alternatives(Joi.string().trim().max(30), Joi.number().strict()).required()
+      .messages({ 'alternatives.types': 'roll_number is required', 'alternatives.match': 'roll_number is required', 'string.max': 'roll_number must be at most 30 characters' }),
+    name: Joi.string().trim().max(100).required(),
     section: Joi.string().valid(...SECTIONS).required()
       .messages({ 'any.only': 'section must be one of {{#valids}}', 'any.required': 'section is required' }),
     email: Joi.string().trim().allow('', null).pattern(/^[^\s@]+@[^\s@]+$/)

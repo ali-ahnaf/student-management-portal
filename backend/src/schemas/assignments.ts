@@ -1,3 +1,4 @@
+
 import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import type { SubmissionType } from 'portal-shared';
 import { SemesterEntity } from './semesters';

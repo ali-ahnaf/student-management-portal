@@ -10,6 +10,8 @@ let activeSemesterId = 0;
 
 const baseBody = (overrides: Record<string, unknown> = {}) => ({
   title: 'Essay 1',
+  late_penalty_percent_per_day: 0,
+  hard_cutoff_at: null,
   description: '# Essay',
   due_at: '2100-02-01T12:00:00Z',
   max_marks: 20,
@@ -93,14 +95,21 @@ describe('GET /api/assignments', () => {
 describe('POST /api/assignments', () => {
   it('creates an assignment in the active semester and stores due_at in UTC', async () => {
     const created = expectSuccess(
-      await t.admin.post('/api/assignments').send(baseBody({ due_at: '2100-02-01T12:00:00+06:00' })),
+      await t.admin.post('/api/assignments').send(baseBody({ 
+          late_penalty_percent_per_day: 10,
+        hard_cutoff_at: '2100-02-05T12:00:00Z',
+        due_at: '2100-02-01T12:00:00+06:00' })),
       201,
     );
 
+
     expect(created).toMatchObject({
+
       semester_id: activeSemesterId,
       title: 'Essay 1',
       description: '# Essay',
+       late_penalty_percent_per_day: 10,
+    hard_cutoff_at: '2100-02-05T12:00:00.000Z',
       due_at: '2100-02-01T06:00:00.000Z',
       max_marks: 20,
       is_team: false,
@@ -138,6 +147,25 @@ describe('POST /api/assignments', () => {
     const post = (body: Record<string, unknown>) => t.admin.post('/api/assignments').send(body);
 
     expectFailure(await post({ ...baseBody(), title: undefined }), 400, 'title is required');
+    expectFailure(
+  await post(baseBody({ late_penalty_percent_per_day: -1 })),
+  400,
+  'late_penalty_percent_per_day',
+);
+
+expectFailure(
+  await post(baseBody({ late_penalty_percent_per_day: 101 })),
+  400,
+  'late_penalty_percent_per_day',
+);
+
+expectFailure(
+  await post(baseBody({
+    hard_cutoff_at: '2100-01-01T00:00:00Z',
+  })),
+  400,
+  'hard_cutoff_at must be after due_at',
+);
     expectFailure(await post(baseBody({ title: '   ' })), 400, 'title must be a non-empty string');
     expectFailure(await post(baseBody({ description: 5 })), 400, 'description must be a string');
     expectFailure(await post(baseBody({ description: null })), 400, 'description must be a string');
@@ -206,6 +234,22 @@ describe('PUT /api/assignments/:id', () => {
 
     expect(updated.description).toBe('# Keep me');
   });
+  it('updates late policy fields', async () => {
+  const id = await insertAssignment();
+
+  const updated = expectSuccess(
+    await t.admin.put(`/api/assignments/${id}`).send({
+      ...baseBody(),
+      late_penalty_percent_per_day: 10,
+      hard_cutoff_at: '2100-02-05T12:00:00Z',
+    }),
+  );
+
+  expect(updated).toMatchObject({
+    late_penalty_percent_per_day: 10,
+    hard_cutoff_at: '2100-02-05T12:00:00.000Z',
+  });
+});
 
   it('returns 404 for an unknown or non-numeric id', async () => {
     expectFailure(await t.admin.put('/api/assignments/999').send(baseBody()), 404, 'Assignment not found');

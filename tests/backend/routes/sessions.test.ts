@@ -123,6 +123,17 @@ describe('GET /api/sessions/:id', () => {
   });
 });
 
+describe('GET /api/sessions/:id roll order', () => {
+  it('sorts roll numbers as numbers', async () => {
+    await seedStudents();
+    await insertStudent(t.db, '10', 'A1');
+    const start = expectSuccess(await t.admin.post('/api/sessions').send({ section: 'A1', max_marks: 10 }), 201);
+
+    const data = expectSuccess(await t.admin.get(`/api/sessions/${start.id}`));
+    expect(data.absent).toEqual(['1', '2', '10']);
+  });
+});
+
 describe('GET /api/sessions', () => {
   it('lists history with present/total counts', async () => {
     await seedStudents();

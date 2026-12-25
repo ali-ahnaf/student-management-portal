@@ -21,7 +21,7 @@ describe('component test setup', () => {
     );
 
     // find the button by its accessible name
-    const trigger = screen.getByRole('button', { name: 'Fruit' });
+    const trigger = screen.getByRole('combobox', { name: 'Fruit' });
     expect(trigger).toHaveTextContent('Apple');
 
     await user.click(trigger); // wait for the click to finish

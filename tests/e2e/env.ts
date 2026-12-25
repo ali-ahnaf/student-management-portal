@@ -1,5 +1,10 @@
 import path from 'path';
 
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
 export const TMP_DIR = path.join(__dirname, '.tmp');
 export const DB_FILE = path.join(TMP_DIR, 'e2e.sqlite');
 export const AUTH_FILE = path.join(TMP_DIR, 'admin-state.json');

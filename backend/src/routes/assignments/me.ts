@@ -2,15 +2,14 @@ import { Router } from 'express';
 import { createReply, type StudentAssignment } from 'portal-shared';
 import { AssignmentEntity, AssignmentSubmissionEntity } from '../../schemas';
 import { requireStudent } from '../../middleware/auth';
+import { getActiveSemester } from '../../util/semester';
 
 const router = Router();
 
 async function getStudentSemesterId(req: Parameters<typeof requireStudent>[0]): Promise<number | null> {
-  const active = await req.app.locals.db.query(
-    'SELECT id FROM semesters WHERE is_active = 1 LIMIT 1',
-  );
+  const active = await getActiveSemester(req.app.locals.db);
 
-  return active.length > 0 ? Number(active[0].id) : null;
+  return active?.id ?? null;
 }
 
 router.get('/me/assignments', requireStudent, async (req, res) => {

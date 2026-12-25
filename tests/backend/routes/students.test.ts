@@ -37,6 +37,19 @@ describe('GET /api/students', () => {
 });
 
 describe('POST /api/students', () => {
+  it('trims roll_number and name, rejects blank ones and limits their length', async () => {
+    const created = expectSuccess(await t.admin.post('/api/students').send({ roll_number: ' 21 ', name: ' Alice ', section: 'A1' }), 201);
+    expect(created).toMatchObject({ roll_number: '21', name: 'Alice' });
+
+    expectFailure(await t.admin.post('/api/students').send({ roll_number: '21', name: 'B', section: 'A1' }), 409);
+    expectFailure(await t.admin.post('/api/students').send({ roll_number: '  ', name: 'B', section: 'A1' }), 400, /roll_number/);
+    expectFailure(await t.admin.post('/api/students').send({ roll_number: '1', name: '  ', section: 'A1' }), 400, /name/);
+    expectFailure(await t.admin.post('/api/students').send({ roll_number: '0'.repeat(30) + '21', name: 'B', section: 'A1' }), 400, 'roll_number must be at most 30 characters');
+    expectFailure(await t.admin.post('/api/students').send({ roll_number: '1'.repeat(31), name: 'B', section: 'A1' }), 400, 'roll_number must be at most 30 characters');
+    expectFailure(await t.admin.post('/api/students').send({ roll_number: '1', name: 'a'.repeat(101), section: 'A1' }), 400, /name/);
+    expectSuccess(await t.admin.post('/api/students').send({ roll_number: '1'.repeat(30), name: 'a'.repeat(100), section: 'A1' }), 201);
+  });
+
   it('adds a student, GET ?section filters it', async () => {
     const created = expectSuccess(
       await t.admin.post('/api/students').send({ roll_number: '21', name: 'Alice', section: 'A1' }),
@@ -101,6 +114,22 @@ describe('POST /api/students', () => {
 });
 
 describe('POST /api/students/bulk', () => {
+  it('trims roll_number and name, rejects blank ones and limits their length', async () => {
+    const res = await t.admin.post('/api/students/bulk').send({
+      students: [
+        { roll_number: ' 21 ', name: ' Alice ', section: 'A1' },
+        { roll_number: '21', name: 'Alice', section: 'A1' },
+      ],
+    });
+    expect(expectSuccess(res, 201)).toEqual({ inserted: 1, skipped: 1 });
+    expect(await t.db.getRepository(StudentEntity).find()).toMatchObject([{ roll_number: '21', name: 'Alice' }]);
+
+    for (const row of [{ roll_number: '  ' }, { name: '  ' }, { roll_number: '1'.repeat(31) }, { name: 'a'.repeat(101) }]) {
+      const students = [{ roll_number: '1', name: 'B', section: 'A1', ...row }];
+      expectFailure(await t.admin.post('/api/students/bulk').send({ students }), 400, new RegExp(Object.keys(row)[0]));
+    }
+  });
+
   it('imports a list and skips duplicates', async () => {
     const students = [
       { roll_number: '1', name: 'A', section: 'B1' },
@@ -154,6 +183,17 @@ describe('POST /api/students/bulk', () => {
 });
 
 describe('PUT /api/students/:id', () => {
+  it('trims roll_number and name, rejects blank ones and limits their length', async () => {
+    const id = await insertStudent(t.db, '1', 'A1');
+    const updated = expectSuccess(await t.admin.put(`/api/students/${id}`).send({ roll_number: ' 21 ', name: ' Alice ' }));
+    expect(updated).toMatchObject({ roll_number: '21', name: 'Alice' });
+
+    for (const fields of [{ roll_number: '  ' }, { name: '  ' }, { roll_number: '1'.repeat(31) }, { name: 'a'.repeat(101) }]) {
+      const res = await t.admin.put(`/api/students/${id}`).send({ roll_number: '21', name: 'Alice', ...fields });
+      expectFailure(res, 400, new RegExp(Object.keys(fields)[0]));
+    }
+  });
+
   it('edits a student, keeping the section unless one is sent', async () => {
     const a = expectSuccess(await t.admin.post('/api/students').send({ roll_number: '1', name: 'A', section: 'A1' }), 201);
 
