@@ -1,6 +1,6 @@
 import React from "react";
 import Markdown from "react-markdown";
-import type { Question } from "portal-shared";
+import { SHORT_ANSWER_LIMIT, type Question } from "portal-shared";
 import Select from "./Select";
 
 export const emptyQuestion = (): Question => ({
@@ -22,25 +22,10 @@ export default function ExamQuestionEditor({
   onChange,
   locked,
 }: Props) {
-  function change(
-    index: number,
-    patch: {
-      question?: string;
-      options?: string[];
-      answer?: number;
-      answers?: number[];
-      marks?: number;
-    },
-  ) {
-    onChange(
-      questions.map((q, i) =>
-        i === index
-          ? q.type === "single"
-            ? { ...q, ...patch, type: "single" }
-            : { ...q, ...patch, type: "multiple" }
-          : q,
-      ),
-    );
+  const editorId = React.useId();
+
+  function replace(index: number, question: Question) {
+    onChange(questions.map((q, i) => i === index ? question : q));
   }
 
   function moveQuestion(index: number, direction: -1 | 1) {
@@ -60,41 +45,27 @@ export default function ExamQuestionEditor({
     onChange(updatedQuestions);
   }
 
-  function changeType(index: number, type: "single" | "multiple") {
+  function changeType(index: number, type: Question["type"]) {
     const q = questions[index];
 
+    if (locked || q.type === type) return;
+
+    const common = { question: q.question, marks: q.marks };
+
+    if (type === "short") {
+      replace(index, { ...common, type, accepted: [""] });
+
+      return;
+    }
+
+    const options = q.type === "short" ? ["", ""] : q.options;
+
     if (type === "multiple") {
-      const answers = q.type === "single" ? [q.answer] : q.answers;
-
-      onChange(
-        questions.map((item, i) =>
-          i === index
-            ? {
-                type: "multiple",
-                question: q.question,
-                options: q.options,
-                answers,
-                marks: q.marks,
-              }
-            : item,
-        ),
-      );
+      const answers = q.type === "single" ? [q.answer] : [];
+      replace(index, { ...common, type, options, answers });
     } else {
-      const answer = q.type === "multiple" ? (q.answers[0] ?? 0) : q.answer;
-
-      onChange(
-        questions.map((item, i) =>
-          i === index
-            ? {
-                type: "single",
-                question: q.question,
-                options: q.options,
-                answer,
-                marks: q.marks,
-              }
-            : item,
-        ),
-      );
+      const answer = q.type === "multiple" ? (q.answers[0] ?? 0) : 0;
+      replace(index, { ...common, type, options, answer });
     }
   }
 
@@ -107,24 +78,27 @@ export default function ExamQuestionEditor({
       ? q.answers.filter((answer) => answer !== option)
       : [...q.answers, option].sort((a, b) => a - b);
 
-    change(index, { answers });
+    replace(index, { ...q, answers });
   }
 
   function removeOption(index: number, option: number) {
     const q = questions[index];
+
+    if (q.type === "short") return;
+
     const options = q.options.filter((_, i) => i !== option);
 
     if (q.type === "single") {
       const answer =
         q.answer === option ? 0 : q.answer > option ? q.answer - 1 : q.answer;
 
-      change(index, { options, answer });
+      replace(index, { ...q, options, answer });
     } else {
       const answers = q.answers
         .filter((answer) => answer !== option)
         .map((answer) => (answer > option ? answer - 1 : answer));
 
-      change(index, { options, answers });
+      replace(index, { ...q, options, answers });
     }
   }
 
@@ -136,7 +110,7 @@ export default function ExamQuestionEditor({
         <fieldset className="exam-question-fields" key={index}>
           <legend>Question {index + 1}</legend>
 
-          <div className="exam-editor-actions">
+          <div className="exam-editor-actions exam-question-toolbar">
             <button
               type="button"
               className="btn-ghost"
@@ -144,7 +118,7 @@ export default function ExamQuestionEditor({
               onClick={() => moveQuestion(index, -1)}
               aria-label={`Move question ${index + 1} up`}
             >
-              ↑ Move Up
+              ↑<span> Move Up</span>
             </button>
 
             <button
@@ -154,30 +128,47 @@ export default function ExamQuestionEditor({
               onClick={() => moveQuestion(index, 1)}
               aria-label={`Move question ${index + 1} down`}
             >
-              ↓ Move Down
+              ↓<span> Move Down</span>
             </button>
+
+            <label className="exam-question-marks">
+              Marks
+              <input
+                aria-label={`Question ${index + 1} marks`}
+                type="number"
+                step="any"
+                min="0"
+                value={Number.isFinite(q.marks) ? q.marks : ""}
+                onChange={(e) => replace(index, { ...q, marks: e.target.valueAsNumber })}
+              />
+            </label>
           </div>
 
-          <Select
-            value={q.type}
-            onChange={(type) => changeType(index, type)}
-            options={[
-              { value: "single", label: "Single answer" },
-              { value: "multiple", label: "Select all that apply" },
-            ]}
-            label={`Question ${index + 1} type`}
-            disabled={locked}
-          />
-
-          <label>
-            Question {index + 1} text
-            <textarea
-              aria-label={`Question ${index + 1} text`}
-              rows={3}
-              value={q.question}
-              onChange={(e) => change(index, { question: e.target.value })}
-            />
-          </label>
+          <div className="exam-question-header">
+            <label>
+              Question {index + 1} text
+              <textarea
+                aria-label={`Question ${index + 1} text`}
+                rows={2}
+                value={q.question}
+                onChange={(e) => replace(index, { ...q, question: e.target.value })}
+              />
+            </label>
+            <div className="exam-question-type">
+              Question type
+              <Select
+                value={q.type}
+                onChange={(type) => changeType(index, type)}
+                options={[
+                  { value: "single", label: "Single answer" },
+                  { value: "multiple", label: "Select all that apply" },
+                  { value: "short", label: "Short text" },
+                ]}
+                label={`Question ${index + 1} type`}
+                disabled={locked}
+              />
+            </div>
+          </div>
 
           {q.question && (
             <div className="exam-preview" aria-label={`Question ${index + 1} preview`}>
@@ -185,29 +176,52 @@ export default function ExamQuestionEditor({
             </div>
           )}
 
-          {q.options.map((option, i) => (
-            <div className="exam-option-editor" key={i}>
-              <label>
-                Question {index + 1} option {i + 1}
-                <textarea
-                  aria-label={`Question ${index + 1} option ${i + 1}`}
-                  rows={2}
-                  value={option}
-                  onChange={(e) =>
-                    change(index, {
-                      options: q.options.map((text, n) =>
-                        n === i ? e.target.value : text,
-                      ),
-                    })
-                  }
-                />
-              </label>
+          <h4 className="exam-options-heading">
+            {q.type === "short" ? "Accepted answers" : "Answer options"}
+          </h4>
 
-              {option && (
-                <div className="exam-preview" aria-label={`Option ${i + 1} preview`}>
-                  <Markdown>{option}</Markdown>
-                </div>
-              )}
+          {q.type === "short" ? q.accepted.map((answer, i) => (
+            <div className="exam-accepted-answer" key={i}>
+              <input
+                type="text"
+                aria-label={`Question ${index + 1} accepted answer ${i + 1}`}
+                placeholder={`Accepted answer ${i + 1}`}
+                required
+                maxLength={SHORT_ANSWER_LIMIT}
+                value={answer}
+                onChange={(e) => replace(index, {
+                  ...q,
+                  accepted: q.accepted.map((text, n) => n === i ? e.target.value : text),
+                })}
+              />
+              <button
+                type="button"
+                className="btn-ghost"
+                aria-label={`Remove accepted answer ${i + 1}`}
+                disabled={q.accepted.length === 1}
+                onClick={() => replace(index, { ...q, accepted: q.accepted.filter((_, n) => n !== i) })}
+              >
+                Remove
+              </button>
+            </div>
+          )) : q.options.map((option, i) => (
+            <div className="exam-option-editor" key={i}>
+              <label htmlFor={`${editorId}-${index}-${i}`}>
+                Question {index + 1} option {i + 1}
+              </label>
+              <textarea
+                id={`${editorId}-${index}-${i}`}
+                rows={2}
+                value={option}
+                onChange={(e) =>
+                  replace(index, {
+                    ...q,
+                    options: q.options.map((text, n) =>
+                      n === i ? e.target.value : text,
+                    ),
+                  })
+                }
+              />
 
               <label className="exam-correct-option">
                 {q.type === "single" ? (
@@ -215,7 +229,7 @@ export default function ExamQuestionEditor({
                     type="radio"
                     name={`answer-${index}`}
                     checked={q.answer === i}
-                    onChange={() => change(index, { answer: i })}
+                    onChange={() => replace(index, { ...q, answer: i })}
                   />
                 ) : (
                   <input
@@ -224,7 +238,7 @@ export default function ExamQuestionEditor({
                     onChange={() => toggleAnswer(index, i)}
                   />
                 )}
-                Correct option {i + 1}
+                <span>Correct<span className="sr-only"> option {i + 1}</span></span>
               </label>
 
               <button
@@ -233,30 +247,27 @@ export default function ExamQuestionEditor({
                 disabled={locked || q.options.length <= 2}
                 onClick={() => removeOption(index, i)}
               >
-                Remove option {i + 1}
+                Remove<span className="sr-only"> option {i + 1}</span>
               </button>
+
+              {option && (
+                <div className="exam-preview" aria-label={`Option ${i + 1} preview`}>
+                  <Markdown>{option}</Markdown>
+                </div>
+              )}
             </div>
           ))}
-
-          <label>
-            Question {index + 1} marks
-            <input
-              type="number"
-              step="any"
-              min="0"
-              value={Number.isFinite(q.marks) ? q.marks : ""}
-              onChange={(e) => change(index, { marks: e.target.valueAsNumber })}
-            />
-          </label>
 
           <div className="exam-editor-actions">
             <button
               type="button"
               className="btn-ghost"
-              disabled={locked}
-              onClick={() => change(index, { options: [...q.options, ""] })}
+              disabled={locked && q.type !== "short"}
+              onClick={() => replace(index, q.type === "short"
+                ? { ...q, accepted: [...q.accepted, ""] }
+                : { ...q, options: [...q.options, ""] })}
             >
-              Add option
+              {q.type === "short" ? "Add accepted answer" : "Add option"}
             </button>
 
             <button

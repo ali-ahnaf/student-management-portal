@@ -1,6 +1,10 @@
 import type { Question } from '../types/exam';
 
-// answers[i] is the chosen option index or index list for question i; missing/wrong answers score 0.
+function normalizeText(value: string): string {
+  return value.trim().toLowerCase();
+}
+
+// Each entry is an option index, index list, text, or null. Missing or mismatched answers score 0.
 export function gradeSubmission(
   questions: Question[],
   answers: unknown,
@@ -12,6 +16,16 @@ export function gradeSubmission(
     const question = questions[i];
     maxScore += question.marks;
     const given = Array.isArray(answers) ? answers[i] : undefined;
+
+    if (question.type === 'short') {
+      const text = typeof given === 'string' ? normalizeText(given) : '';
+
+      if (text && question.accepted.some((key) => normalizeText(key) === text)) {
+        score += question.marks;
+      }
+
+      continue;
+    }
 
     if (question.type === 'single') {
       if (given === question.answer) {
@@ -43,6 +57,13 @@ export function gradingChanged(previous: Question[], next: readonly Question[]):
     const updated = next[i];
 
     if (old.type !== updated.type || old.marks !== updated.marks) return true;
+
+    if (old.type === 'short' && updated.type === 'short') {
+      const before = new Set(old.accepted.map(normalizeText));
+      const after = new Set(updated.accepted.map(normalizeText));
+
+      return before.size !== after.size || [...before].some((key) => !after.has(key));
+    }
 
     if (old.type === 'single' && updated.type === 'single') {
       return old.answer !== updated.answer;

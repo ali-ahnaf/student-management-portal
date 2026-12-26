@@ -16,12 +16,20 @@ export interface MultipleQuestion {
   marks: number;
 }
 
-export type Question = SingleQuestion | MultipleQuestion;
+// Any accepted answer earns full marks after trimming and ignoring case.
+export interface ShortQuestion {
+  type: 'short';
+  question: string;
+  accepted: string[];
+  marks: number;
+}
+
+export type Question = SingleQuestion | MultipleQuestion | ShortQuestion;
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
 // Question as shown to students: no answer keys.
-export type PublicQuestion = DistributiveOmit<Question, 'answer' | 'answers'>;
+export type PublicQuestion = DistributiveOmit<Question, 'answer' | 'answers' | 'accepted'>;
 
 // Row of the exams table (questions is stored as JSON text).
 export interface ExamRow {
@@ -140,8 +148,8 @@ export interface ExamAnalysis {
   questions: ExamAnalysisQuestion[];
 }
 
-// Body of POST /exams/:token/submit. Multiple-choice entries use arrays; unanswered entries use null.
-export type SubmittedAnswer = number | number[] | null;
+// Each submission entry is an option index, a list of indexes, short text, or null.
+export type SubmittedAnswer = number | number[] | string | null;
 
 export interface SubmitExamInput {
   roll_number: string;

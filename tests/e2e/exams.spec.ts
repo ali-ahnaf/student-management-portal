@@ -14,6 +14,47 @@ const QUESTIONS = [
 ];
 const TITLE = 'E2E Quiz One';
 
+test('EXAM-05: create a short question, resume a draft and submit', async ({ page, request, browser, baseURL }, info) => {
+  await seedStudent(request, '3099', 'Short Answer Tester', 'C1');
+  await page.goto('/exams');
+  await page.getByPlaceholder('Exam title').fill('Container fundamentals');
+  await page.getByLabel('Opens at').fill(localInput(-1));
+  await page.getByLabel('Closes at').fill(localInput(60));
+  await page.getByLabel('Question 1 text').fill('Which container engine did we use in the lab?');
+  await page.getByLabel('Question 1 marks').fill('2');
+  await selectOption(page, 'Question 1 type', 'Short text');
+  await expect(page.getByRole('button', { name: 'Add option' })).toHaveCount(0);
+  await page.getByLabel('Question 1 accepted answer 1').fill('docker');
+  await page.getByRole('button', { name: 'Add accepted answer' }).click();
+  await page.getByLabel('Question 1 accepted answer 2').fill('Docker Engine');
+  await page.locator('.exam-question-fields').screenshot({ path: info.outputPath('short-builder.png') });
+  await page.getByRole('button', { name: 'Create Exam' }).click();
+  const item = page.getByRole('listitem').filter({ hasText: 'Container fundamentals' });
+  const student = await publicPage(browser, baseURL);
+  try {
+    const link = await item.locator('code').innerText();
+    const start = async () => {
+      await student.goto(link);
+      await student.getByPlaceholder('Roll number').fill('3099');
+      await student.getByRole('button', { name: 'Start' }).click();
+    };
+    await start();
+    const input = student.getByLabel('Question 1 short answer');
+    await expect(input).toHaveAttribute('maxlength', '200');
+    await input.fill(' DOCKER ');
+    await start();
+    await expect(input).toHaveValue(' DOCKER ');
+    await student.locator('.exam-form').screenshot({ path: info.outputPath('short-student.png') });
+    await student.getByRole('button', { name: 'Submit Exam' }).click();
+    await expect(student.getByText('Unanswered questions: 0')).toBeVisible();
+    await student.getByRole('button', { name: 'Yes, submit' }).click();
+    await expect(student.getByText('Your score: 2 / 2')).toBeVisible();
+    expect(await student.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('exam-answers:')))).toEqual([]);
+  } finally {
+    await student.context().close();
+  }
+});
+
 // datetime-local value (local time, no offset) m minutes from now
 const localInput = (m: number) => {
   const d = new Date(Date.now() + m * 60_000 - new Date().getTimezoneOffset() * 60_000);

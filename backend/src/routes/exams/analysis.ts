@@ -7,22 +7,29 @@ import { toId } from '../../util/id';
 const router = Router();
 
 function analyseQuestion(question: Question, index: number, submissions: unknown[][]) {
-  const optionCounts = question.options.map(() => 0);
+  const optionCounts = question.type === 'short' ? [] : question.options.map(() => 0);
   let answered = 0;
   let correct = 0;
 
   const isOption = (value: unknown): value is number =>
-    typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < question.options.length;
+    typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < optionCounts.length;
 
   for (const answers of submissions) {
     const given = answers[index];
-    // single-choice answers are a number, multiple-answer ones an array of numbers
-    const values: unknown[] = question.type === 'multiple' ? (Array.isArray(given) ? given : []) : [given];
-    const selected = [...new Set(values.filter(isOption))];
-    // null, missing and out-of-range entries are all "no answer"
-    if (selected.length === 0) continue;
+
+    if (question.type === 'short') {
+      if (typeof given !== 'string' || !given.trim()) continue;
+    } else {
+      const values: unknown[] = question.type === 'multiple' ? (Array.isArray(given) ? given : []) : [given];
+      const selected = [...new Set(values.filter(isOption))];
+
+      if (selected.length === 0) continue;
+
+      for (const option of selected) optionCounts[option]++;
+    }
+
     answered++;
-    for (const option of selected) optionCounts[option]++;
+
     if (gradeSubmission([question], [given]).score > 0) correct++;
   }
 
@@ -35,7 +42,7 @@ function analyseQuestion(question: Question, index: number, submissions: unknown
     // unanswered counts as wrong; rounded to one decimal
     percent_correct: submissions.length ? Math.round((correct / submissions.length) * 1000) / 10 : null,
     option_counts: optionCounts,
-    correct_options: question.type === 'multiple' ? question.answers : [question.answer],
+    correct_options: question.type === 'short' ? [] : question.type === 'multiple' ? question.answers : [question.answer],
   };
 }
 

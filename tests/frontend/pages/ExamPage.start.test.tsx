@@ -38,6 +38,21 @@ afterEach(() => {
 });
 
 describe('ExamPage start screen', () => {
+  it('ignores oversized cached text and counts a blank short answer as unanswered', async () => {
+    mockedApi.getExamPublic.mockResolvedValue(makeExamPublic({
+      questions: [{ type: 'short', question: 'Engine?', marks: 2 }],
+    }));
+    const key = `exam-answers:${token}:${roll}`;
+    localStorage.setItem(key, JSON.stringify(['a'.repeat(201)]));
+    const { user } = renderExam();
+    await submitRoll(user);
+    const field = await screen.findByLabelText('Question 1 short answer');
+    expect(field).toHaveValue('');
+    await user.type(field, '   ');
+    expect(localStorage.getItem(key)).toBe(JSON.stringify(['   ']));
+    expect(screen.getByText('Unanswered questions: 1')).toBeInTheDocument();
+  });
+
   it('shows Loading... before the first response', () => {
     mockedApi.getExamPublic.mockReturnValue(new Promise(() => {}));
     renderExam();

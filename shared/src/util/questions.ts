@@ -1,7 +1,9 @@
-import type { Question } from '../types/exam';
+import type { Question, ShortQuestion } from '../types/exam';
 
-export type RawQuestion = {
-  type?: Question['type'];
+export const SHORT_ANSWER_LIMIT = 200;
+
+export type RawQuestion = ShortQuestion | {
+  type?: 'single' | 'multiple';
   question: string;
   options: string[];
   answer?: number;
@@ -12,6 +14,8 @@ export type RawQuestion = {
 // Fills in type: 'single' on questions that omit type (legacy DB rows or API payloads).
 export function normalizeQuestions(questions: readonly RawQuestion[]): Question[] {
   return questions.map((q) => {
+    if (q.type === 'short') return q;
+
     if (q.type === 'multiple') {
       return {
         ...q,

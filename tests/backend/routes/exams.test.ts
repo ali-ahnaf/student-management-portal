@@ -30,6 +30,47 @@ async function createExam(questions: unknown = sampleQuestions, title = 'Quiz 1'
 
 const submit = (token: string, body: unknown) => request(t.app).post(`/api/exams/${token}/submit`).send(body as object);
 
+describe('short text questions', () => {
+  const short = { type: 'short', question: 'Engine?', accepted: ['docker'], marks: 2 };
+
+  it('keeps the key private and regrades an edited answer in a mixed exam', async () => {
+    const exam = await createExam([short, sampleQuestions[0]]);
+    const url = `/api/exams/${exam.id}`;
+    const visible = expectSuccess(await request(t.app).get(`/api/exams/${exam.share_token}`));
+    expect(visible.questions[0]).toEqual({ type: 'short', question: 'Engine?', marks: 2 });
+    const detail = expectSuccess(await t.admin.get(url + '/detail'));
+    expect(detail.questions[0]).toEqual(short);
+    const roll_number = nextRoll();
+    await insertStudent(t.db, roll_number);
+    const result = expectSuccess(await submit(exam.share_token, { roll_number, answers: [' Docker Engine ', 0] }));
+    expect(result).toEqual({ score: 2, max_score: 4 });
+    const edit = (accepted: string[]) => t.admin.put(url).send({
+      title: detail.title, starts_at: detail.starts_at, ends_at: detail.ends_at,
+      questions: [{ ...short, accepted }, sampleQuestions[0]],
+    });
+    expectFailure(await edit(['   ']), 400);
+    expect(expectSuccess(await edit(['docker', 'docker engine'])).regraded).toBe(1);
+    const analysis = expectSuccess(await t.admin.get(url + '/analysis'));
+    expect(analysis.questions[0]).toMatchObject({ answered: 1, correct: 1, option_counts: [], correct_options: [] });
+    expect(expectSuccess(await t.admin.get(url + '/submissions'))[0].score).toBe(4);
+  });
+
+  it('rejects invalid keys and checks raw length before consuming an attempt', async () => {
+    for (const accepted of [[], [''], ['  '], ['a'.repeat(201)]]) {
+      expectFailure(await t.admin.post('/api/exams').send({
+        title: 'Invalid', questions: [{ ...short, accepted }], ...openWindow(),
+      }), 400);
+    }
+    const exam = await createExam([short]);
+    const roll_number = nextRoll();
+    await insertStudent(t.db, roll_number);
+    const send = (text: string) => submit(exam.share_token, { roll_number, answers: [text] });
+    expectFailure(await send('docker'.padEnd(201)), 400, /200/);
+    expectFailure(await send('1'.padStart(201)), 400, /200/);
+    expect(expectSuccess(await send('docker'.padEnd(200))).score).toBe(2);
+  });
+});
+
 describe('exams auth', () => {
   it('admin exam endpoints require admin', async () => {
     const exam = await createExam();
@@ -378,7 +419,7 @@ describe('POST /api/exams/:token/submit (public)', () => {
     expect(await t.db.getRepository(ExamSubmissionEntity).count()).toBe(0);
   });
 
-  it('accepts numeric-string answers (Joi coerces them) but they never score', async () => {
+  it('does not score numeric strings as choice indexes', async () => {
     // Behavior note: bodySchema converts '0' to 0 only while validating; grading uses the raw body,
     // so strict comparison gives zero credit. Not a security issue, but exams/create uses convert: false.
     const roll = nextRoll();
