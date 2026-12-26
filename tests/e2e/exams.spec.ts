@@ -1,8 +1,9 @@
 import path from 'node:path';
 import { mkdir } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { publicPage, seedStudent, selectOption } from './helpers';
+
 import { fileURLToPath } from 'url';
+import { createExam, publicPage, seedStudent, selectOption } from './helpers';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -358,4 +359,80 @@ test('EXAM-02: confirm regrading when changing answers and marks after start', a
   await item.getByRole('link', { name: 'View submissions' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: '3005' })).toContainText('3 marks');
   await expect(page.getByRole('listitem').filter({ hasText: '3006' })).toContainText('7 marks');
+});
+test.describe.serial('question types (single, multiple, short)', () => {
+  const title = 'E2E Mixed Question Types Exam';
+  let mixedToken = '';
+
+  test.beforeAll(async ({ request }) => {
+    await seedStudent(request, '3101', 'Mixed Perfect', 'C1');
+    await seedStudent(request, '3102', 'Mixed Partial', 'C1');
+
+    const exam = await createExam(request, title, [
+      {
+        type: 'single',
+        question: 'What is the capital of Japan?',
+        options: ['Tokyo', 'Osaka'],
+        answer: 0,
+        marks: 2,
+      },
+      {
+        type: 'multiple',
+        question: 'Select all even numbers.',
+        options: ['2', '3', '4'],
+        answers: [0, 2],
+        marks: 3,
+      },
+      {
+        type: 'short',
+        question: 'What protocol secures HTTP?',
+        answer: 'HTTPS',
+        marks: 2,
+      },
+    ]);
+    mixedToken = exam.share_token;
+  });
+
+  test('student gets full score with all correct answers', async ({ browser, baseURL }) => {
+    const student = await publicPage(browser, baseURL);
+    try {
+      await student.goto(`/exam/${mixedToken}`);
+      await expect(student.getByRole('heading', { name: title })).toBeVisible();
+      await student.getByPlaceholder('Roll number').fill('3101');
+      await student.getByRole('button', { name: 'Start' }).click();
+
+      await student.getByRole('radio', { name: 'Tokyo', exact: true }).check();
+      await student.getByRole('checkbox', { name: '2', exact: true }).check();
+      await student.getByRole('checkbox', { name: '4', exact: true }).check();
+      await student.getByRole('textbox').fill('HTTPS');
+
+      await student.getByRole('button', { name: 'Submit Exam' }).click();
+      await student.getByRole('button', { name: 'Yes, submit' }).click();
+      await expect(student.getByText('Your score: 7 / 7')).toBeVisible();
+    } finally {
+      await student.context().close();
+    }
+  });
+
+  test('student misses one multiple option and enters short answer with extra spaces and different case', async ({ browser, baseURL }) => {
+    const student = await publicPage(browser, baseURL);
+    try {
+      await student.goto(`/exam/${mixedToken}`);
+      await expect(student.getByRole('heading', { name: title })).toBeVisible();
+      await student.getByPlaceholder('Roll number').fill('3102');
+      await student.getByRole('button', { name: 'Start' }).click();
+
+      await student.getByRole('radio', { name: 'Tokyo', exact: true }).check();
+      // Miss option '4' on the multiple-answer question (0 / 3)
+      await student.getByRole('checkbox', { name: '2', exact: true }).check();
+      // Different case and extra spaces should still be graded correct (2 / 2)
+      await student.getByRole('textbox').fill('  https  ');
+
+      await student.getByRole('button', { name: 'Submit Exam' }).click();
+      await student.getByRole('button', { name: 'Yes, submit' }).click();
+      await expect(student.getByText('Your score: 4 / 7')).toBeVisible();
+    } finally {
+      await student.context().close();
+    }
+  });
 });
