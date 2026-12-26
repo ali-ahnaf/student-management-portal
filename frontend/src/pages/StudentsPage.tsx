@@ -87,7 +87,10 @@ export default function StudentsPage() {
     }
   }
 
-  const shown = students.filter((s) => s.roll_number.includes(query.trim()));
+    const search = query.trim().toLowerCase();
+    const shown = students.filter((s) =>
+      [s.roll_number, s.name, s.email ?? ''].some((value) => value.toLowerCase().includes(search)),
+    );
 
   return (
     <div className="page">
@@ -95,7 +98,7 @@ export default function StudentsPage() {
       <Select value={section} onChange={setSection} options={SECTION_OPTIONS} label="Section" />
 
       <div className="toolbar">
-        <input placeholder="Search by roll number" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input placeholder="Search by roll number, name or email" value={query} onChange={(e) => setQuery(e.target.value)} />
         <button className="spacer" onClick={() => openForm()}>Add student</button>
         <button className="btn-ghost" onClick={() => { setError(''); bulkRef.current?.showModal();bulkTextRef.current?.focus(); }}>Bulk import</button>
       </div>
@@ -141,6 +144,7 @@ export default function StudentsPage() {
 
       <div className="card">
       <h2>Roster ({section})</h2>
+            <p className="meta">Showing {shown.length} of {students.length}</p>
       <div className="table-wrap">
         <table>
           <thead>

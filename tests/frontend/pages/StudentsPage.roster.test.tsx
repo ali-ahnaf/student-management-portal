@@ -14,7 +14,7 @@ const students = [
 
 // only look inside the roster table, not in the dialogs
 const roster = () => within(screen.getByRole('table'));
-const searchBox = () => screen.getByPlaceholderText('Search by roll number');
+const searchBox = () => screen.getByPlaceholderText('Search by roll number, name or email');
 
 describe('StudentsPage roster', () => {
   beforeEach(() => {
@@ -90,14 +90,43 @@ describe('StudentsPage roster', () => {
     expect(roster().queryByText('1001')).not.toBeInTheDocument();
   });
 
-  it('does not search by name', async () => {
+  it('searches by name, ignoring case', async () => {
     const { user } = renderWithRouter(<StudentsPage />);
     await roster().findByText('Test Student 1');
 
-    await user.type(searchBox(), 'Test Student 1');
+    await user.type(searchBox(), 'TEST student 1');
 
-    expect(roster().queryByText('Test Student 1')).not.toBeInTheDocument();
-    expect(screen.getByText('No students found.')).toBeInTheDocument();
+    expect(roster().getByText('1001')).toBeInTheDocument();
+    expect(roster().queryByText('2010')).not.toBeInTheDocument();
+  });
+
+  it('searches by email, ignoring case, when some students have no email', async () => {
+    const { user } = renderWithRouter(<StudentsPage />);
+    await roster().findByText('1001');
+
+    await user.type(searchBox(), 'STUDENT2@Example.com');
+
+    expect(roster().getByText('2010')).toBeInTheDocument();
+    expect(roster().queryByText('3333')).not.toBeInTheDocument();
+  });
+
+  it('finds a student with no email by name', async () => {
+    const { user } = renderWithRouter(<StudentsPage />);
+    await roster().findByText('3333');
+
+    await user.type(searchBox(), 'student 3');
+
+    expect(roster().getByText('3333')).toBeInTheDocument();
+    expect(roster().getAllByRole('row')).toHaveLength(2);
+  });
+
+  it('shows how many students match', async () => {
+    const { user } = renderWithRouter(<StudentsPage />);
+    await roster().findByText('1001');
+    expect(screen.getByText('Showing 3 of 3')).toBeInTheDocument();
+
+    await user.type(searchBox(), '@example.com');
+    expect(screen.getByText('Showing 2 of 3')).toBeInTheDocument();
   });
 
   it('shows a message when no roll number matches', async () => {
