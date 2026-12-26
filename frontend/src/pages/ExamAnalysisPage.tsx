@@ -52,6 +52,7 @@ export default function ExamAnalysisPage() {
                         {label && <strong> {label}</strong>}
                       </td>
                       <td>
+                        {q.option_counts.length === 0 && '—'}
                         {q.option_counts.map((count, i) => (
                           <div key={i}>
                             {String.fromCharCode(65 + i)}: {count}

@@ -44,9 +44,29 @@ beforeEach(() => {
   });
 });
 
-// Note: ExamsPage now uses ExamQuestionEditor (from EXAM-01) instead of a pasted-JSON textarea,
-// so there is no client-side JSON parsing on this page. Validation is handled by the server.
 describe("ExamsPage", () => {
+  it("requires a nonblank accepted answer and drops choice fields for short questions", async () => {
+    const { user } = renderExamsPage();
+    await user.type(screen.getByLabelText("Question 1 text"), "Engine?");
+    await user.click(screen.getByLabelText("Question 1 type"));
+    await user.click(screen.getByRole("option", { name: "Short text" }));
+    const first = screen.getByLabelText("Question 1 accepted answer 1");
+    expect(first).toHaveAttribute("maxlength", "200");
+    expect(screen.getByLabelText("Remove accepted answer 1")).toBeDisabled();
+    await user.type(first, "docker");
+    await user.click(screen.getByRole("button", { name: "Add accepted answer" }));
+    await user.type(screen.getByLabelText("Question 1 accepted answer 2"), "   ");
+    const save = screen.getByRole("button", { name: "Create Exam" });
+    await user.click(save);
+    expect(mockedApi.createExam).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("Question 1 needs at least one accepted answer");
+    await user.click(screen.getByLabelText("Remove accepted answer 2"));
+    await user.click(save);
+    expect(mockedApi.createExam.mock.calls[0][1]).toEqual([
+      { type: "short", question: "Engine?", marks: 1, accepted: ["docker"] },
+    ]);
+  });
+
   it("renders each exam with title, submission count, share link, View submissions link, and Export download link", async () => {
     mockedApi.getExams.mockResolvedValueOnce([
       makeExamListItem({

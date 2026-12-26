@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
 import Markdown from 'react-markdown';
-import type { ExamPublic, PublicQuestion, SubmittedAnswer, SubmitExamResult } from 'portal-shared';
+import { SHORT_ANSWER_LIMIT, type ExamPublic, type PublicQuestion, type SubmittedAnswer, type SubmitExamResult } from 'portal-shared';
 import { api } from '../api';
 import { fmtDuration } from '../components/SessionStats';
 import { fmtDateTime } from './ExamsPage';
@@ -17,6 +17,10 @@ function loadAnswers(key: string, questions: PublicQuestion[]): SubmittedAnswer[
     if (Array.isArray(saved) && saved.length === questions.length) {
       return saved.map((value, index) => {
         const question = questions[index];
+
+        if (question.type === 'short') {
+          return typeof value === 'string' && value.length <= SHORT_ANSWER_LIMIT ? value : null;
+        }
 
         if (question.type === 'single') {
           return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < question.options.length
@@ -164,7 +168,9 @@ export default function ExamPage() {
     );
   }
 
-  const unanswered = answers.filter((a) => a === null || (Array.isArray(a) && a.length === 0)).length;
+  const unanswered = answers.filter((a) =>
+    a === null || (Array.isArray(a) && !a.length) || (typeof a === 'string' && !a.trim()),
+  ).length;
 
   const form = (
     <div className="exam-form">
@@ -182,7 +188,24 @@ export default function ExamPage() {
             {qi + 1}. <Markdown components={inline}>{q.question}</Markdown> ({q.marks} marks)
           </div>
           {q.type === 'multiple' && <p>Select all that apply</p>}
-          {q.options.map((opt, oi) => (
+          {q.type === 'short' ? (
+            <label className="exam-short-answer">
+              Your answer
+              <input
+                type="text"
+                aria-label={`Question ${qi + 1} short answer`}
+                maxLength={SHORT_ANSWER_LIMIT}
+                value={typeof answers[qi] === 'string' ? answers[qi] : ''}
+                disabled={timeUp}
+                autoComplete="off"
+                onChange={(e) => {
+                  const text = e.target.value;
+                  setAnswers((previous) => previous.map((value, i) => i === qi ? text : value));
+                }}
+              />
+              <small>{typeof answers[qi] === 'string' ? answers[qi].length : 0} / {SHORT_ANSWER_LIMIT}</small>
+            </label>
+          ) : q.options.map((opt, oi) => (
             <label key={oi} className="option">
               {q.type === 'single' ? (
                 <input
