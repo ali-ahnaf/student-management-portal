@@ -8,6 +8,7 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
   google_denied: "Google sign-in was cancelled.",
   google_failed: "Google sign-in failed. Please try again.",
   email_not_verified: "Your Google account email is not verified.",
+  domain_not_allowed: "Use your university Google account.",
 };
 
 function getOAuthErrorMessage(code: string | null): string {
@@ -79,9 +80,11 @@ export default function LoginPage({
           {isSubmitting ? "Logging in..." : "Log in"}
         </button>
       </form>
+
       <a className="btn-ghost oauth-link" href="/api/auth/google">
         Sign in with Google
       </a>
+
       {displayedError && (
         <p className="error" role="alert">
           {displayedError}

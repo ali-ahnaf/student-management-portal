@@ -11,6 +11,7 @@ const GOOGLE_ENV = {
   GOOGLE_CLIENT_ID: 'fake-client-id.apps.googleusercontent.com',
   GOOGLE_CLIENT_SECRET: 'fake-client-secret',
   GOOGLE_REDIRECT_URI: 'http://localhost:5173/api/auth/google/callback',
+  ALLOWED_EMAIL_DOMAINS: 'example.edu',
 };
 
 const STRONG_SECRET = 'a-sufficiently-long-production-secret';
@@ -208,6 +209,19 @@ describe('GET /api/auth/google/callback', () => {
 
     expect(res.status).toBe(302);
     expect(res.headers.location).toBe('/login?error=email_not_verified');
+    expect(await db.getRepository(UserEntity).count()).toBe(0);
+    expect(expectSuccess(await agent.get('/api/me'))).toEqual({ role: null, user_id: null });
+  });
+
+  it('rejects an email outside the allow-list without creating a user or session', async () => {
+    mockTokenExchange(buildIdToken(validClaims({ email: 'student@evil-example.edu' })));
+    const agent = request.agent(app);
+    const { state } = await startOAuth(agent);
+
+    const res = await agent.get(`/api/auth/google/callback?code=fake-code&state=${encodeURIComponent(state)}`);
+
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe('/login?error=domain_not_allowed');
     expect(await db.getRepository(UserEntity).count()).toBe(0);
     expect(expectSuccess(await agent.get('/api/me'))).toEqual({ role: null, user_id: null });
   });

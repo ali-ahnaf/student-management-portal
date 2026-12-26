@@ -83,6 +83,7 @@ describe('LoginPage', () => {
     ['google_denied', 'Google sign-in was cancelled.'],
     ['google_failed', 'Google sign-in failed. Please try again.'],
     ['email_not_verified', 'Your Google account email is not verified.'],
+    ['domain_not_allowed', 'Use your university Google account.'],
     ['unknown_code', 'Sign-in failed. Please try again.'],
   ])('shows a readable message for error=%s', (code, expectedMessage) => {
     renderWithRouter(<LoginPage onLogin={vi.fn()} />, {
