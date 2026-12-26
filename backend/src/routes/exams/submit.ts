@@ -1,7 +1,7 @@
 import Joi from 'joi';
 import { Router } from 'express';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
-import { createReply, gradeSubmission, parseQuestions, type SubmitExamResult } from 'portal-shared';
+import { createReply, gradeSubmission, parseQuestions, SHORT_ANSWER_LIMIT, type SubmitExamResult } from 'portal-shared';
 import { ExamEntity, ExamSubmissionEntity, StudentEntity } from '../../schemas';
 import { SUBMIT_GRACE_SECONDS, notOpenYet, remainingSeconds } from '../../util/exam-timer';
 
@@ -14,13 +14,18 @@ const bodySchema = Joi.object({
     'string.empty': 'roll_number is required',
     'any.invalid': 'roll_number is required',
   }),
-  // answers[i] is an index, an index list, or null for an unanswered question
+  // Match strings first so Joi cannot coerce padded numeric text into an option index.
   answers: Joi.array().items(
-    Joi.alternatives().try(
-      Joi.number().integer(),
-      Joi.array().items(Joi.number().integer()),
-      Joi.valid(null),
-    ),
+    Joi.when(Joi.string().allow(''), {
+      then: Joi.string().allow('').max(SHORT_ANSWER_LIMIT).messages({
+        'string.max': 'Each answer must be {#limit} characters or fewer',
+      }),
+      otherwise: Joi.alternatives().try(
+        Joi.number().integer(),
+        Joi.array().items(Joi.number().integer()),
+        Joi.valid(null),
+      ),
+    }),
   ).allow(null),
 }).unknown(true);
 

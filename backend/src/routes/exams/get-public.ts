@@ -18,12 +18,13 @@ router.get('/exams/:token', async (req, res) => {
   }
 
   // Answer keys never leave the server.
-  const questions: PublicQuestion[] = parseQuestions(exam.questions).map((q) => ({
-    type: q.type,
-    question: q.question,
-    options: q.options,
-    marks: q.marks,
-  }));
+  const questions: PublicQuestion[] = parseQuestions(exam.questions).map((q) => {
+    const { type, question, marks } = q;
+
+    if (type === 'short') return { type, question, marks };
+
+    return { type, question, marks, options: q.options };
+  });
   const data: ExamPublic = { title: exam.title, questions, starts_at: exam.starts_at, ends_at: exam.ends_at, story: exam.story };
 
   return createReply(res, 200, { data });

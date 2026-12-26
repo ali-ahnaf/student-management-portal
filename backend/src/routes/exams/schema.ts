@@ -1,4 +1,5 @@
 import Joi from 'joi';
+import { SHORT_ANSWER_LIMIT } from 'portal-shared';
 
 export const bodySchema = Joi.object({
   title: Joi.string().required().messages({
@@ -8,10 +9,24 @@ export const bodySchema = Joi.object({
   }),
   questions: Joi.array().min(1).required().items(
     Joi.object({
-      type: Joi.string().valid('single', 'multiple').default('single').messages({
-        'string.base': '"type" must be "single" or "multiple"',
-        'string.empty': '"type" must be "single" or "multiple"',
-        'any.only': '"type" must be "single" or "multiple"',
+      type: Joi.string().valid('single', 'multiple', 'short').default('single').messages({
+        'any.only': '"type" must be "single", "multiple" or "short"',
+      }),
+      accepted: Joi.when('type', {
+        is: 'short',
+        then: Joi.array().min(1).items(
+          Joi.string().max(SHORT_ANSWER_LIMIT).pattern(/\S/).messages({
+            'string.base': 'Each accepted answer must be text',
+            'string.empty': 'Accepted answers cannot be blank',
+            'string.pattern.base': 'Accepted answers cannot be blank',
+            'string.max': 'Each accepted answer must be {#limit} characters or fewer',
+          }),
+        ).required().messages({
+          'any.required': 'Provide at least one accepted answer',
+          'array.base': 'Accepted answers must be an array of strings',
+          'array.min': 'Provide at least one accepted answer',
+        }),
+        otherwise: Joi.forbidden(),
       }),
       // non-empty once trimmed; pattern (not .trim()) so the stored text stays as sent
       question: Joi.string().pattern(/\S/).required().messages({
@@ -20,11 +35,15 @@ export const bodySchema = Joi.object({
         'string.empty': '"question" must be a non-empty string',
         'string.pattern.base': '"question" must be a non-empty string',
       }),
-      options: Joi.array().min(2).required().items(Joi.string().allow('')).messages({
-        'any.required': '"options" must be an array of at least 2 strings',
-        'array.base': '"options" must be an array of at least 2 strings',
-        'array.min': '"options" must be an array of at least 2 strings',
-        'string.base': '"options" must be an array of at least 2 strings',
+      options: Joi.when('type', {
+        is: 'short',
+        then: Joi.forbidden(),
+        otherwise: Joi.array().min(2).required().items(Joi.string().allow('')).messages({
+          'any.required': '"options" must be an array of at least 2 strings',
+          'array.base': '"options" must be an array of at least 2 strings',
+          'array.min': '"options" must be an array of at least 2 strings',
+          'string.base': '"options" must be an array of at least 2 strings',
+        }),
       }),
       answer: Joi.when('type', {
         is: 'single',
