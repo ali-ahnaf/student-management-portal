@@ -48,17 +48,17 @@ test('edit a student', async ({ page }) => {
   await expect(page.getByText('Edit Me')).toHaveCount(0);
 });
 
-test('search by roll number and filter by section', async ({ page }) => {
+test('Search by roll number, name or email and filter by section', async ({ page }) => {
   await addStudent(page, '1103', 'Search A1');
   await dialog(page).getByRole('button', { name: 'Add', exact: true }).click();
   await addStudent(page, '1104', 'Other A1');
   await dialog(page).getByRole('button', { name: 'Add', exact: true }).click();
   await expect(row(page, '1104')).toBeVisible();
 
-  await page.getByPlaceholder('Search by roll number').fill('1103');
+  await page.getByPlaceholder('Search by roll number, name or email').fill('1103');
   await expect(row(page, '1103')).toBeVisible();
   await expect(row(page, '1104')).toHaveCount(0);
-  await page.getByPlaceholder('Search by roll number').clear();
+  await page.getByPlaceholder('Search by roll number, name or email').clear();
 
   // A student in section B2 only shows up after switching the section filter.
   await addStudent(page, '1105', 'Bee Two');
