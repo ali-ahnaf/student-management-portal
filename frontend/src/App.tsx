@@ -15,6 +15,7 @@ import SemestersPage from "./pages/SemestersPage";
 import ExamsPage from "./pages/ExamsPage";
 import ExamSubmissionsPage from "./pages/ExamSubmissionsPage";
 import AssignmentsPage from "./pages/AssignmentsPage";
+import CheckpointsPage from "./pages/CheckpointsPage";
 import CourseContentPage from "./pages/CourseContentPage";
 import ExamAnalysisPage from "./pages/ExamAnalysisPage";
 import Nav from "./components/Nav";
@@ -203,6 +204,15 @@ export default function App() {
               <ProtectedRoute role={role}>
                 <Nav />
                 <AssignmentsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/checkpoints"
+            element={
+              <ProtectedRoute role={role}>
+                <Nav />
+                <CheckpointsPage />
               </ProtectedRoute>
             }
           />

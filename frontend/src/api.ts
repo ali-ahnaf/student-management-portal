@@ -47,6 +47,9 @@ import type {
   CheckpointListItem,
   CheckpointRow,
   DeleteCheckpointResult,
+  DeleteRubricItemResult,
+  RubricItemInput,
+  RubricItemRow,
 } from 'portal-shared';
 
 const BASE = '/api';
@@ -168,6 +171,21 @@ export const api = {
   deleteCheckpoint: (id: number, confirm = false) =>
     request<DeleteCheckpointResult>(
       `/checkpoints/${id}${confirm ? '?confirm=true' : ''}`,
+      { method: 'DELETE' },
+    ),
+  createRubricItem: (checkpointId: number, item: RubricItemInput) =>
+    request<RubricItemRow>(`/checkpoints/${checkpointId}/items`, {
+      method: 'POST',
+      body: item,
+    }),
+  updateRubricItem: (id: number, item: RubricItemInput) =>
+    request<RubricItemRow>(`/rubric-items/${id}`, {
+      method: 'PUT',
+      body: item,
+    }),
+  deleteRubricItem: (id: number, confirm = false) =>
+    request<DeleteRubricItemResult>(
+      `/rubric-items/${id}${confirm ? '?confirm=true' : ''}`,
       { method: 'DELETE' },
     ),
 };

@@ -35,3 +35,12 @@ export interface CheckpointListItem extends CheckpointRow {
 export interface DeleteCheckpointResult {
   deleted: true;
 }
+
+export interface RubricItemInput {
+  name: string;
+  max_marks: number;
+}
+
+export interface DeleteRubricItemResult {
+  deleted: true;
+}

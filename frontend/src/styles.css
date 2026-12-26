@@ -573,3 +573,23 @@ tbody tr:hover { background: var(--page); }
 
 /* No outline around the whole content area after skipping */
 #main-content:focus { outline: none; }
+
+/* Checkpoint rubric editor */
+.rubric-row td { background: var(--page); padding: 20px; }
+.rubric-editor { display: flex; flex-direction: column; gap: 16px; }
+.rubric-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
+.rubric-header h3 { margin: 0; }
+.rubric-total { font-weight: 600; }
+.rubric-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--hair); }
+.rubric-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--hair); }
+.rubric-item-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; min-width: 0; }
+.rubric-item-meta { color: var(--mute); }
+.rubric-item-actions { display: flex; gap: 8px; }
+.rubric-form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; width: 100%; }
+.rubric-form input { margin: 0; }
+.rubric-form .rubric-name-input { flex: 1 1 220px; min-width: 180px; }
+.rubric-form .rubric-max-input { flex: 0 0 130px; }
+.rubric-form-actions { display: flex; gap: 8px; }
+.rubric-form .error { flex-basis: 100%; margin: 4px 0 0; }
+.rubric-editor button:disabled { opacity: 0.45; cursor: not-allowed; }
+.rubric-item-summary { margin: 8px 0 0; padding-left: 20px; }
