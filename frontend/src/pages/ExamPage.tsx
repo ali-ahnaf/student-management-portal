@@ -75,6 +75,19 @@ export default function ExamPage() {
     return () => clearInterval(id);
   }, [started, result]);
 
+  useEffect(() => {
+    if (!started || result) return;
+
+    const warnBeforeLeaving = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      // Some older browsers only show the warning when returnValue is set.
+      e.returnValue = '';
+    };
+
+    window.addEventListener('beforeunload', warnBeforeLeaving);
+    return () => window.removeEventListener('beforeunload', warnBeforeLeaving);
+  }, [started, result]);
+
   const timeUp = deadline !== null && now >= deadline;
   const lowTime = deadline !== null && !timeUp && deadline - now <= 60 * 1000;
 
