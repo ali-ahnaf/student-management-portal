@@ -591,4 +591,35 @@ Question validation (`convert: false`, strict types):
   - `404` `Checkpoint not found`
   - `409` Message with the number of records that would be deleted
 
+### POST /api/checkpoints/:id/items
+
+- **Auth:** Admin
+- **Body:** `{ "name": string, "max_marks": number }` (`max_marks > 0`, `<= 100`, multiple of `0.5`, JSON number only)
+- **Response (`201`):** Created `RubricItemRow`: `{ id, checkpoint_id, name, max_marks, position }`
+- **Errors:**
+  - `400` Validation error
+  - `401` `Not authenticated`
+  - `404` `Checkpoint not found`
+
+### PUT /api/rubric-items/:id
+
+- **Auth:** Admin
+- **Body:** `{ "name": string, "max_marks": number }` (`max_marks > 0`, `<= 100`, multiple of `0.5`, JSON number only; unknown fields such as `checkpoint_id` are rejected)
+- **Response (`200`):** Updated `RubricItemRow`
+- **Errors:**
+  - `400` Validation error
+  - `401` `Not authenticated`
+  - `404` `Rubric item not found`
+  - `409` Lowering `max_marks` below existing marks (lists up to 10 affected students)
+
+### DELETE /api/rubric-items/:id
+
+- **Auth:** Admin
+- **Query:** `confirm=true` (needed when the rubric item has marks)
+- **Response (`200`):** `DeleteRubricItemResult`
+- **Errors:**
+  - `401` `Not authenticated`
+  - `404` `Rubric item not found`
+  - `409` Message with the number of marks that would be deleted
+
 ---
