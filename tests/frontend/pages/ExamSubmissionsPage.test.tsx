@@ -1,4 +1,3 @@
-
 import { screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ExamSubmissionsPage from '../../../frontend/src/pages/ExamSubmissionsPage';
@@ -42,6 +41,31 @@ describe('ExamSubmissionsPage', () => {
     expect(screen.getByText('CSE-22')).toBeInTheDocument();
     expect(screen.getByText('Rahim')).toBeInTheDocument();
     expect(screen.getByText('0 marks')).toBeInTheDocument();
+  });
+
+  it('displays a summary of all submissions', async () => {
+    mockedApi.getExamSubmissions.mockResolvedValue([
+      makeExamSubmissionRow({ roll_number: 'CSE-21', score: 18 }),
+      makeExamSubmissionRow({ roll_number: 'CSE-22', score: 10 }),
+    ]);
+
+    renderPage();
+
+    expect(
+      await screen.findByText(
+        /Count: 2 · Average: 14\.00 marks · Highest: 18 marks · Lowest: 10 marks/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('shows unavailable score values when there are no submissions', async () => {
+    mockedApi.getExamSubmissions.mockResolvedValue([]);
+
+    renderPage();
+
+    expect(
+      await screen.findByText(/Count: 0 · Average: — · Highest: — · Lowest: —/),
+    ).toBeInTheDocument();
   });
 
   it('filters submissions by roll number without matching student names', async () => {

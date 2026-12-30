@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import type { ExamSubmissionRow } from 'portal-shared';
+import { submissionSummary, type ExamSubmissionRow } from 'portal-shared';
 import { api } from '../api';
 
 export default function ExamSubmissionsPage() {
@@ -15,6 +15,7 @@ export default function ExamSubmissionsPage() {
 
   const query = search.trim().toLowerCase();
   const visible = rows.filter((r) => r.roll_number.toLowerCase().includes(query));
+  const summary = submissionSummary(rows);
 
   return (
     <div className="page">
@@ -23,9 +24,26 @@ export default function ExamSubmissionsPage() {
       <p><Link to={`/exams/${id}/analysis`}>Item analysis</Link></p>
       {error && <p className="error">{error}</p>}
 
+      <div className="card" aria-label="Submission summary">
+        <p><strong>Submission summary</strong></p>
+        <p className="meta">
+          Count: {summary.count} · Average:{' '}
+          {summary.average === null ? '—' : `${summary.average.toFixed(2)} marks`} ·
+          Highest:{' '}
+          {summary.highest === null ? '—' : `${summary.highest} marks`} · Lowest:{' '}
+          {summary.lowest === null ? '—' : `${summary.lowest} marks`}
+        </p>
+      </div>
+
       <div className="card">
         <div className="history-filter">
-          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by roll number" aria-label="Search by roll number" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by roll number"
+            aria-label="Search by roll number"
+          />
         </div>
         <ul className="list">
           {visible.map((r) => (

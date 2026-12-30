@@ -1,4 +1,4 @@
-
+export * from './submission-summary';
 export * from './attendance';
 export * from './checkpoint';
 export * from './createReply';
