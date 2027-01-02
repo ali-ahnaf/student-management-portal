@@ -15,5 +15,5 @@ test('keyboard users can skip the navigation to the main content', async ({ page
   await expect(page.getByRole('main')).toBeFocused();
 
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Section filter', exact: true })).toBeFocused();
+   await expect(page.getByRole('combobox', { name: 'Section filter', exact: true })).toBeFocused();
 });

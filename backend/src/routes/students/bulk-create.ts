@@ -5,8 +5,10 @@ import { createReply, SECTIONS, type Section } from 'portal-shared';
 import { requireAdmin } from '../../middleware/auth';
 import { StudentEntity } from '../../schemas';
 
+const MAX_BULK_ROWS = 500;
+
 const bulkCreateSchema = Joi.object({
-  students: Joi.array().min(1).required().items({
+  students: Joi.array().min(1).max(MAX_BULK_ROWS).required().items({
     roll_number: Joi.alternatives(Joi.string().trim().max(30), Joi.number().strict()).required()
       .messages({ 'alternatives.types': 'roll_number is required', 'alternatives.match': 'roll_number is required', 'string.max': 'roll_number must be at most 30 characters' }),
     name: Joi.string().trim().max(100).required(),
@@ -14,7 +16,7 @@ const bulkCreateSchema = Joi.object({
       .messages({ 'any.only': 'section must be one of {{#valids}}', 'any.required': 'section is required' }),
     email: Joi.string().trim().allow('', null).pattern(/^[^\s@]+@[^\s@]+$/)
       .messages({ 'string.pattern.base': 'email is not valid' }),
-  }).messages({ 'array.min': 'students must be a non-empty array', 'array.base': 'students must be a non-empty array' }),
+  }).messages({ 'array.min': 'students must be a non-empty array', 'array.base': 'students must be a non-empty array', 'array.max': 'students must have at most {{#limit}} rows' }),
 }).unknown(true);
 
 const router = Router();

@@ -130,6 +130,12 @@ export interface ExamSubmissionRow {
   submitted_at: string;
 }
 
+// GET /exams/:id/missing?section=A1 item.
+export interface ExamMissingRow {
+  roll_number: string;
+  name: string;
+}
+
 export interface ExamAnalysisQuestion {
   index: number;
   question: string;

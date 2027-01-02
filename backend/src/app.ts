@@ -6,6 +6,7 @@ import type { DataSource } from 'typeorm';
 import { createReply } from 'portal-shared';
 import { getGoogleConfig } from './env';
 import { authenticate } from './middleware/auth';
+import health from './routes/health/get';
 import googleAuth from './routes/auth/google';
 import googleCallback from './routes/auth/google-callback';
 import login from './routes/auth/login';
@@ -39,6 +40,7 @@ import getExamDetail from './routes/exams/detail';
 import listExams from './routes/exams/list';
 import examSubmissions from './routes/exams/submissions';
 import exportSubmissions from './routes/exams/export';
+import examMissing from './routes/exams/missing';
 import examAnalysis from './routes/exams/analysis';
 import getPublicExam from './routes/exams/get-public';
 import startExam from './routes/exams/start';
@@ -63,7 +65,6 @@ import updateMaterial from './routes/materials/update';
 import removeMaterial from './routes/materials/remove';
 
 const FRONTEND_DIST = path.join(__dirname, '..', '..', 'frontend', 'dist');
-const hasFrontendBuild = fs.existsSync(FRONTEND_DIST);
 const MIN_SESSION_SECRET_LENGTH = 16;
 const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -101,6 +102,11 @@ const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
     return;
   }
 
+  if (err.type === 'entity.too.large') {
+    createReply(res, 413, { error: 'Request is too large' });
+    return;
+  }
+
   console.error(err.stack);
   const status = Number.isInteger(err.status) && err.status >= 400 && err.status < 600
     ? err.status
@@ -118,13 +124,41 @@ declare global {
   }
 }
 
-export function createApp(db: DataSource): Express {
+export function createApp(
+  db: DataSource,
+  frontendDist = FRONTEND_DIST
+): Express {
   const app = express();
+  const hasFrontendBuild = fs.existsSync(frontendDist);
   app.locals.db = db;
   app.set('trust proxy', 1);
   app.use(express.json());
 
-  if (hasFrontendBuild) app.use(express.static(FRONTEND_DIST));
+  if (hasFrontendBuild) {
+  app.use(
+    express.static(frontendDist, {
+      setHeaders: (res, filePath) => {
+        const relativePath = path.relative(frontendDist, filePath);
+
+        if (relativePath === 'index.html') {
+          res.setHeader('Cache-Control', 'no-cache');
+        } else if (
+          relativePath.startsWith(`assets${path.sep}`) &&
+          /-[A-Za-z0-9_-]{8,}\.[^.]+$/.test(path.basename(filePath))
+        ) {
+          res.setHeader(
+            'Cache-Control',
+            'public, max-age=31536000, immutable'
+          );
+        }
+      },
+    })
+  );
+}
+
+  // Before the session middleware, which reads the database for any request carrying a session
+  // cookie and would turn an outage into a 500.
+  app.use('/api', health);
 
   app.use(session({
     secret: resolveSessionSecret(),
@@ -142,7 +176,6 @@ export function createApp(db: DataSource): Express {
   assertGoogleConfigInProduction();
   app.use(authenticate);
 
-  app.get('/api/health', (_req, res) => createReply(res, 200, { data: { ok: true } }));
   app.use('/api', login);
   app.use('/api', googleAuth);
   app.use('/api', googleCallback);
@@ -177,6 +210,7 @@ export function createApp(db: DataSource): Express {
   app.use('/api', listExams);
   app.use('/api', examSubmissions);
   app.use('/api', exportSubmissions);
+  app.use('/api', examMissing);
   app.use('/api', examAnalysis);
   app.use('/api', getPublicExam);
   app.use('/api', startExam);
@@ -203,8 +237,14 @@ export function createApp(db: DataSource): Express {
   app.use('/api', (_req, res) => createReply(res, 404, { error: 'Not found' }));
 
   if (hasFrontendBuild) {
-    app.get('/{*splat}', (_req, res) => res.sendFile(path.join(FRONTEND_DIST, 'index.html')));
-  }
+  app.get('/{*splat}', (_req, res) => {
+    res.sendFile(path.join(frontendDist, 'index.html'), {
+      headers: {
+        'Cache-Control': 'no-cache',
+      },
+    });
+  });
+}
 
   app.use(errorHandler);
   return app;

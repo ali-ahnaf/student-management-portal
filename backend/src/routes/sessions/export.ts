@@ -1,20 +1,18 @@
 import { Router } from 'express';
 import writeXlsxFile from 'write-excel-file/node';
-import { attendanceMarks, createReply, type Session } from 'portal-shared';
+import { createReply, type Session } from 'portal-shared';
 import { requireAdmin } from '../../middleware/auth';
 import { AttendanceEntity, SessionEntity, StudentEntity } from '../../schemas';
 import { closeExpiredSessions } from '../../util/active-session';
+import { marksForAttendance, parseUtc } from '../../util/attendance-marks';
 import { toId } from '../../util/id';
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-// DB timestamps are UTC 'YYYY-MM-DD HH:MM:SS'.
-const parseUtc = (utc: string) => new Date(utc.replace(' ', 'T') + 'Z');
-
 const router = Router();
 
 // Every student in the session's section, sorted by roll number. Absent students get 0 marks and no submittedAt.
-// Late attendance loses marks, see attendanceMarks().
+// Late attendance loses marks, see marksForAttendance().
 router.get('/sessions/:id/export', requireAdmin, async (req, res) => {
   const { db } = req.app.locals;
   await closeExpiredSessions(db);
@@ -35,11 +33,10 @@ router.get('/sessions/:id/export', requireAdmin, async (req, res) => {
   // Roll numbers are text, so sort them as numbers here ('2' before '12313').
   students.sort((a, b) => a.roll_number.localeCompare(b.roll_number, undefined, { numeric: true }));
 
-  const startedAt = parseUtc(session.started_at).getTime();
   const header = ['roll', 'marks', 'submittedAt'].map((value) => ({ value, fontWeight: 'bold' as const }));
   const rows = students.map((s) => {
     const markedAt = s.marked_at ? parseUtc(s.marked_at) : null;
-    const marks = markedAt ? attendanceMarks(session.max_marks, (markedAt.getTime() - startedAt) / 60000) : 0;
+    const marks = s.marked_at ? marksForAttendance(session, s.marked_at) : 0;
 
     return [
       { value: s.roll_number },

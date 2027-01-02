@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import { useState } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ExamQuestionEditor from "../../frontend/src/components/ExamQuestionEditor";
@@ -40,6 +41,22 @@ function renderEditor(initialQuestions = questions, locked = false) {
   );
 
   return { onChange };
+}
+
+function StatefulEditor({
+  initialQuestions = questions,
+}: {
+  initialQuestions?: Question[];
+}) {
+  const [currentQuestions, setCurrentQuestions] = useState(initialQuestions);
+
+  return (
+    <ExamQuestionEditor
+      questions={currentQuestions}
+      onChange={setCurrentQuestions}
+      locked={false}
+    />
+  );
 }
 
 describe("ExamQuestionEditor question reordering", () => {
@@ -138,4 +155,55 @@ describe("ExamQuestionEditor question reordering", () => {
       screen.getByRole("button", { name: "Move question 3 down" }),
     ).toBeDisabled();
   });
+});
+
+describe("ExamQuestionEditor totals", () => {
+  it("displays the question count and total marks", () => {
+    renderEditor();
+
+    expect(screen.getByText(/Question count: 3/)).toBeInTheDocument();
+    expect(screen.getByText(/Total marks: 6/)).toBeInTheDocument();
+  });
+
+  it("calculates total marks with decimal values", () => {
+    const decimalQuestions = [
+      { ...questions[0], marks: 1.5 },
+      { ...questions[1], marks: 2.25 },
+    ];
+
+    renderEditor(decimalQuestions);
+
+    expect(screen.getByText(/Total marks: 3.75/)).toBeInTheDocument();
+  });
+
+  it("treats an empty marks field as zero", async () => {
+    const user = userEvent.setup();
+
+    render(<StatefulEditor />);
+
+    const marksInput = screen.getByRole("spinbutton", {
+      name: "Question 1 marks",
+    });
+
+    await user.clear(marksInput);
+
+    expect(marksInput).toHaveValue(null);
+    expect(screen.getByText(/Total marks: 4/)).toBeInTheDocument();
+  });
+
+  it("updates total marks when a question's marks change", async () => {
+    const user = userEvent.setup();
+
+    render(<StatefulEditor />);
+
+    const marksInput = screen.getByRole("spinbutton", {
+      name: "Question 1 marks",
+    });
+
+    await user.clear(marksInput);
+    await user.type(marksInput, "4");
+
+    expect(screen.getByText(/Total marks: 8/)).toBeInTheDocument();
+  });
+
 });

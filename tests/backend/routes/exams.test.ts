@@ -1,3 +1,4 @@
+
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { binary, expectFailure, expectSuccess, insertStudent, readXlsx, useTestApp, insertRow, activeSemesterId } from '../helpers';
@@ -79,6 +80,7 @@ describe('exams auth', () => {
       request(t.app).get('/api/exams'),
       request(t.app).get(`/api/exams/${exam.id}/submissions`),
       request(t.app).get(`/api/exams/${exam.id}/export`),
+      request(t.app).get(`/api/exams/${exam.id}/missing?section=A1`),
       request(t.app).get(`/api/exams/${exam.id}/analysis`),
     ];
     for (const res of await Promise.all(calls)) expectFailure(res, 401, 'Not authenticated');
@@ -234,6 +236,31 @@ describe('GET /api/exams semester filter', () => {
   });
 });
 
+describe('GET /api/exams/:id/missing', () => {
+  it('lists only the students of each section who have not submitted', async () => {
+    for (const [roll, section] of [['10', 'A1'], ['2', 'A1'], ['3', 'A1'], ['20', 'B1'], ['21', 'B1']] as const) {
+      await insertStudent(t.db, roll, section);
+    }
+    const exam = await createExam();
+    await submit(exam.share_token, { roll_number: '3', answers: [1, 1] });
+    await submit(exam.share_token, { roll_number: '20', answers: [1, 1] });
+    const rolls = async (section: string) =>
+      expectSuccess(await t.admin.get(`/api/exams/${exam.id}/missing?section=${section}`))
+        .map((r: { roll_number: string }) => r.roll_number);
+
+    expect(await rolls('A1')).toEqual(['2', '10']);
+    expect(await rolls('B1')).toEqual(['21']);
+    expect(await rolls('C1')).toEqual([]);
+  });
+
+  it('rejects a missing or unknown section and an unknown exam', async () => {
+    const exam = await createExam();
+    expectFailure(await t.admin.get(`/api/exams/${exam.id}/missing`), 400, 'Invalid section');
+    expectFailure(await t.admin.get(`/api/exams/${exam.id}/missing?section=Z9`), 400, 'Invalid section');
+    expectFailure(await t.admin.get('/api/exams/abc/missing?section=A1'), 404, 'Exam not found');
+  });
+});
+
 describe('GET /api/exams/:id/submissions', () => {
   it('lists graded submissions ordered by roll number', async () => {
     const [r1, r2] = [nextRoll(), nextRoll()];
@@ -251,7 +278,7 @@ describe('GET /api/exams/:id/submissions', () => {
     expect(typeof second.submitted_at).toBe('string');
   });
 
-    it('sorts roll numbers as numbers', async () => {
+  it('sorts roll numbers as numbers', async () => {
     const exam = await createExam();
     for (const roll of ['10', '2']) {
       await insertStudent(t.db, roll);
@@ -861,3 +888,32 @@ describe('GET /api/exams/:id/analysis', () => {
     expectFailure(await t.admin.get('/api/exams/999999/analysis'), 404, 'Exam not found');
   });
 });
+
+// Keep this test last because the limiter is shared by requests to this endpoint.
+// After it reaches the limit, later public exam-read requests would receive 429.
+describe('public exam read rate limit', () => {
+  it('returns 429 after exceeding the public read rate limit', async () => {
+    let last;
+
+    for (let i = 0; i < 401; i++) {
+      last = await request(t.app).get('/api/exams/rate-limit-test');
+    }
+
+    expectFailure(last!, 429, 'Too many requests, please try again shortly');
+  });
+});
+describe('GET /api/exams/:token rate limit', () => {
+  it('returns 429 after exceeding the public read rate limit', async () => {
+    const roll = nextRoll();
+    await insertStudent(t.db, roll, 'A1', 'Rate Limit Test');
+    const exam = await createExam();
+
+    let last;
+
+    for (let i = 0; i < 401; i++) {
+      last = await request(t.app).get(`/api/exams/${exam.share_token}`);
+    }
+
+    expectFailure(last!, 429, 'Too many requests, please try again shortly');
+  }, 15000);
+}, 15000);

@@ -4,6 +4,7 @@ import { createReply, type MarkAttendanceResult } from 'portal-shared';
 import { requireStudent } from '../../middleware/auth';
 import { AttendanceEntity, StudentEntity } from '../../schemas';
 import { findActiveSession } from '../../util/active-session';
+import { marksForAttendance } from '../../util/attendance-marks';
 
 // 200/min is generous enough to absorb a whole class (20-25 students)
 // behind shared campus NAT marking attendance around the same time, while
@@ -46,7 +47,11 @@ router.post('/attendance/mark', attendanceLimiter, requireStudent, async (req, r
     .orIgnore()
     .execute();
 
-  const data: MarkAttendanceResult = { ok: true, roll_number: student.roll_number };
+  // Read the row back: on a repeat the insert is ignored, and marks must come from the first marked_at.
+  const attendance = await db.getRepository(AttendanceEntity).findOneByOrFail({ session_id: session.id, student_id: student.id });
+  const marks = marksForAttendance(session, attendance.marked_at);
+
+  const data: MarkAttendanceResult = { ok: true, roll_number: student.roll_number, marks };
 
   return createReply(res, 200, { data });
 });

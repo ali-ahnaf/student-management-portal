@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { attendancePercent, LOW_ATTENDANCE_THRESHOLD, createReply, parseQuestions, type DashboardRow, type LowAttendanceRow, type Section } from 'portal-shared';
 import { requireAdmin } from '../../middleware/auth';
 import { AttendanceEntity, ExamEntity, ExamSubmissionEntity, SessionEntity, StudentEntity } from '../../schemas';
-
+import { notOpenYet } from '../../util/exam-timer';
 // An unknown section is not an error: it just matches no students.
 const querySchema = Joi.object({
   section: Joi.string().allow(''),
@@ -82,12 +82,18 @@ router.get('/dashboard', requireAdmin, async (req, res) => {
   const presentByStudent = new Map(presentRows.map((r) => [r.student_id, Number(r.c)]));
   const scoreByStudent = new Map(scoreRows.map((r) => [r.student_id, Number(r.total)]));
 
-  const exams = await db.getRepository(ExamEntity).find({ select: { questions: true } });
-  const totalPossible = exams.reduce((sum, e) => {
+  const exams = await db.getRepository(ExamEntity).find({ select: { questions: true , starts_at: true} });
+  const opened = exams.filter((e) => !notOpenYet(e.starts_at));
+  const totalPossible = opened.reduce((sum, e) => {
     const questions = parseQuestions(e.questions);
 
     return sum + questions.reduce((s, q) => s + q.marks, 0);
   }, 0);
+
+  students.sort((a, b) =>
+  a.section.localeCompare(b.section) || a.roll_number.localeCompare(b.roll_number, undefined, { numeric: true }),
+);
+
 
   const data: DashboardRow[] = students.map((s) => {
     const sessionsTotal = sessionsBySection.get(s.section) ?? 0;

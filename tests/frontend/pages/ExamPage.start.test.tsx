@@ -4,7 +4,7 @@ import { screen } from '@testing-library/react';
 vi.mock('../../../frontend/src/api');
 
 import ExamPage from '../../../frontend/src/pages/ExamPage';
-import { fmtDateTime } from '../../../frontend/src/pages/ExamsPage';
+import { fmtDateTime } from '../../../frontend/src/dateTime';
 import { makeExamPublic } from '../fixtures';
 import { mockedApi, renderWithRouter } from '../helpers';
 

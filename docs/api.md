@@ -25,6 +25,7 @@ Authentication uses an `express-session` cookie backed by SQLite (`HttpOnly`, `S
 ### Common errors
 
 - Malformed JSON body: `400` `Invalid request`
+- Request body over 100 KB: `413` `Request is too large`
 - Unmatched `/api/*` path: `404` `Not found`
 - Unhandled server error: `500` `Internal server error`
 - Rate limit exceeded: `429` `Too many requests, please try again shortly`
@@ -42,8 +43,9 @@ Authentication uses an `express-session` cookie backed by SQLite (`HttpOnly`, `S
 ### GET /api/health
 
 - **Auth:** Public
-- **Response (`200`):** `{ "ok": true }`
-- **Errors:** Common errors only.
+- **Response (`200`):** `{ "ok": true }` (the database answered a test query)
+- **Errors:**
+  - `503` `Database unavailable`
 
 ---
 
@@ -167,10 +169,10 @@ Authentication uses an `express-session` cookie backed by SQLite (`HttpOnly`, `S
 ### POST /api/students/bulk
 
 - **Auth:** Admin
-- **Body:** `{ "students": Array<{ roll_number, name, section, email? }> }` (non-empty array; same item rules as `POST /api/students`). All-or-nothing validation; duplicate roll numbers are skipped with `INSERT OR IGNORE`.
+- **Body:** `{ "students": Array<{ roll_number, name, section, email? }> }` (1 to 500 rows; same item rules as `POST /api/students`). All-or-nothing validation; duplicate roll numbers are skipped with `INSERT OR IGNORE`.
 - **Response (`201`):** `{ "inserted": number, "skipped": number }`
 - **Errors:**
-  - `400` Validation error (`students must be a non-empty array`, or row validation message)
+  - `400` Validation error (`students must be a non-empty array`, `students must have at most 500 rows`, or row validation message)
   - `401` `Not authenticated`
 
 ### PUT /api/students/:id
@@ -252,7 +254,7 @@ Authentication uses an `express-session` cookie backed by SQLite (`HttpOnly`, `S
 
 - **Auth:** Student (rate limit: 200 req/min per IP)
 - **Body:** None required (uses the signed-in student's linked account).
-- **Response (`200`):** `{ "ok": true, "roll_number": string }` (idempotent insert via `INSERT OR IGNORE`)
+- **Response (`200`):** `{ "ok": true, "roll_number": string, "marks": number }` (idempotent insert via `INSERT OR IGNORE`; `marks` is reduced for late marking and is based on the first `marked_at`)
 - **Errors:**
   - `401` `Not authenticated`
   - `403` `Students only` | `Link your roll number first` | `Student account is not linked`
@@ -325,6 +327,16 @@ Question validation (`convert: false`, strict types):
 - **Auth:** Admin
 - **Response (`200`):** Array of `{ roll_number, name, score, submitted_at }` ordered by `roll_number`.
 - **Errors:**
+  - `401` `Not authenticated`
+  - `404` `Exam not found`
+
+### GET /api/exams/:id/missing
+
+- **Auth:** Admin
+- **Query:** `section` (required): `A1`, `A2`, `B1`, `B2`, `C1` or `C2`
+- **Response (`200`):** Array of `{ roll_number, name }` for students in the section with no submission, sorted numerically by roll number.
+- **Errors:**
+  - `400` `Invalid section`
   - `401` `Not authenticated`
   - `404` `Exam not found`
 

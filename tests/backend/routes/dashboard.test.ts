@@ -150,3 +150,27 @@ describe('GET /api/dashboard', () => {
     ]);
   });
 });
+
+describe('GET /api/dashboard (DEV-165)', () => {
+  it('counts only exams that have opened', async () => {
+    await insertStudent(t.db, '1', 'A1', 'Alice');
+    const questions = JSON.stringify([{ question: 'Q1', options: ['A', 'B'], answer: 0, marks: 5 }]);
+
+    // one exam in the past, one in the future
+    await insertRow(t.db, ExamEntity, { title: 'Past', questions, share_token: 'past', starts_at: '2020-01-01T00:00:00.000Z' });
+    await insertRow(t.db, ExamEntity, { title: 'Future', questions, share_token: 'future', starts_at: '2099-01-01T00:00:00.000Z' });
+
+    const { rows } = expectSuccess(await t.admin.get('/api/dashboard'));
+
+    expect(rows[0].total_possible).toBe(5); // not 10
+  });
+
+  it('sorts roll numbers as numbers', async () => {
+    await insertStudent(t.db, '10', 'A1', 'Ten');
+    await insertStudent(t.db, '2', 'A1', 'Two');
+
+    const { rows } = expectSuccess(await t.admin.get('/api/dashboard'));
+
+    expect(rows.map((r: { roll_number: string }) => r.roll_number)).toEqual(['2', '10']);
+  });
+});

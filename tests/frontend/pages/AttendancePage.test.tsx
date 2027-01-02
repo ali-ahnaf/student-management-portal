@@ -15,7 +15,7 @@ const student: MeResponse = {
 };
 
 const session = makeActiveAttendance({ section: 'B2', max_marks: 7, present_count: 3, total_students: 12 });
-const successText = 'Attendance marked for roll 1001. You earned 7 marks.';
+const successText = 'Attendance marked for roll 1001. You earned 5 marks.';
 
 const renderPage = () => renderWithRouter(<AttendancePage />, { fakeTimers: true });
 const findMarkButton = () => screen.findByRole('button', { name: 'Mark present' });
@@ -25,12 +25,14 @@ const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAs
 describe('AttendancePage', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    localStorage.clear();
     mockedApi.me.mockResolvedValue(student);
     mockedApi.attendanceStatus.mockResolvedValue(session);
-    mockedApi.markAttendance.mockResolvedValue({ ok: true, roll_number: '1001' });
+    mockedApi.markAttendance.mockResolvedValue({ ok: true, roll_number: '1001', marks: 5 });
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
@@ -48,11 +50,78 @@ describe('AttendancePage', () => {
       renderPage();
 
       expect(await screen.findByText('Server down')).toHaveClass('error');
-      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+      expect(screen.queryByText('Loading...')).not.toBeInTheDocument();
 
       await advance(5000);
 
       expect(screen.getByRole('button', { name: 'Mark present' })).toBeInTheDocument();
+      expect(screen.queryByText('Server down')).not.toBeInTheDocument();
+    });
+
+    it('loads the page when Retry is clicked after a failed status request', async () => {
+      mockedApi.attendanceStatus.mockRejectedValueOnce(new Error('Server down'));
+      const { user } = renderPage();
+      await user.click(await screen.findByRole('button', { name: 'Retry' }));
+
+      expect(await findMarkButton()).toBeEnabled();
+      expect(mockedApi.attendanceStatus).toHaveBeenCalledTimes(2);
+      expect(screen.queryByText('Server down')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    });
+
+    it('shows the error again when the retry also fails', async () => {
+      mockedApi.me.mockRejectedValueOnce(new Error('First failure')).mockRejectedValueOnce(new Error('Second failure'));
+      const { user } = renderPage();
+      await screen.findByText('First failure');
+      await user.click(screen.getByRole('button', { name: 'Retry' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Second failure');
+      expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
+    });
+
+    it.each(['me', 'attendanceStatus'] as const)('replaces Loading... with an error and Retry when %s never answers', async (request) => {
+      mockedApi[request].mockReturnValueOnce(new Promise<never>(() => {}));
+
+      if (request === 'attendanceStatus') mockedApi.attendanceStatus.mockReturnValue(new Promise(() => {}));
+
+      const { user } = renderPage();
+
+      await advance(9000);
+      expect(screen.getByText('Loading...')).toBeInTheDocument();
+
+      await advance(1000);
+      expect(screen.getByRole('alert')).toHaveTextContent('The server is taking too long to respond.');
+      expect(screen.queryByText('Loading...')).not.toBeInTheDocument();
+
+      mockedApi.attendanceStatus.mockResolvedValue(session);
+      await user.click(screen.getByRole('button', { name: 'Retry' }));
+
+      expect(await findMarkButton()).toBeEnabled();
+    });
+
+    it.each(['me', 'attendanceStatus'] as const)('keeps the %s error after the loading time limit', async (request) => {
+      mockedApi[request].mockRejectedValue(new Error('Server down'));
+      renderPage();
+      await screen.findByText('Server down');
+
+      await advance(11_000);
+
+      expect(screen.getByRole('alert')).toHaveTextContent('Server down');
+    });
+
+    it('ignores a late failure from before the retry', async () => {
+      let failFirst!: (err: Error) => void;
+      mockedApi.me
+        .mockReturnValueOnce(new Promise((_, reject) => { failFirst = reject; }))
+        .mockReturnValueOnce(new Promise(() => {}));
+      const { user } = renderPage();
+      await advance(10_000);
+      await user.click(screen.getByRole('button', { name: 'Retry' }));
+
+      await act(async () => failFirst(new Error('Old failure')));
+
+      expect(screen.queryByText('Old failure')).not.toBeInTheDocument();
+      expect(screen.getByText('Loading...')).toBeInTheDocument();
     });
 
     it('shows the error when the signed-in user cannot be loaded', async () => {
@@ -60,7 +129,60 @@ describe('AttendancePage', () => {
       renderPage();
 
       expect(await screen.findByText('Not signed in')).toHaveClass('error');
-      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Mark present' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
+    });
+  });
+
+  describe('last roll number', () => {
+    const lastRollText = 'Last roll number used on this device: 1001';
+
+    it('is not shown before anyone marks attendance on the device', async () => {
+      renderPage();
+      await findMarkButton();
+
+      expect(screen.queryByText(/Last roll number/)).not.toBeInTheDocument();
+    });
+
+    it('is remembered after marking and shown on the next visit', async () => {
+      const { user, unmount } = renderPage();
+      await user.click(await findMarkButton());
+
+      expect(await screen.findByText(lastRollText)).toBeInTheDocument();
+      unmount();
+
+      renderPage();
+      expect(await screen.findByText(lastRollText)).toBeInTheDocument();
+    });
+
+    it('is replaced when another student marks on the same device', async () => {
+      localStorage.setItem('attendance-last-roll', '1002');
+      const { user } = renderPage();
+      expect(await screen.findByText('Last roll number used on this device: 1002')).toBeInTheDocument();
+
+      await user.click(await findMarkButton());
+
+      expect(await screen.findByText(lastRollText)).toBeInTheDocument();
+      expect(localStorage.getItem('attendance-last-roll')).toBe('1001');
+    });
+
+    it('is not changed when marking fails', async () => {
+      mockedApi.markAttendance.mockRejectedValue(new Error('Wrong section'));
+      const { user } = renderPage();
+      await user.click(await findMarkButton());
+      await screen.findByText('Wrong section');
+
+      expect(localStorage.getItem('attendance-last-roll')).toBeNull();
+    });
+
+    it('does not break marking when the browser blocks storage', async () => {
+      vi.spyOn(localStorage, 'getItem').mockImplementation(() => { throw new Error('Blocked'); });
+      vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new Error('Blocked'); });
+      const { user } = renderPage();
+      await user.click(await findMarkButton());
+
+      expect(await screen.findByText(successText)).toBeInTheDocument();
+      expect(screen.queryByText('Blocked')).not.toBeInTheDocument();
     });
   });
 
@@ -148,6 +270,19 @@ describe('AttendancePage', () => {
       expect(mockedApi.attendanceStatus).toHaveBeenCalledTimes(2);
       expect(statValue('Present')).toBe('4');
       expect(statValue('Absent')).toBe('8');
+    });
+
+    it('shows a failed poll and removes the error when the next one works', async () => {
+      renderPage();
+      await findMarkButton();
+      mockedApi.attendanceStatus.mockRejectedValueOnce(new Error('Server down'));
+
+      await advance(5000);
+      expect(screen.getByText('Server down')).toHaveClass('error');
+      expect(screen.getByRole('button', { name: 'Mark present' })).toBeEnabled();
+
+      await advance(5000);
+      expect(screen.queryByText('Server down')).not.toBeInTheDocument();
     });
 
     it('stops after unmount', async () => {

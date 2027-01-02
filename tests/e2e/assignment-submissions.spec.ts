@@ -5,6 +5,8 @@ import cookieSignature from 'cookie-signature';
 import { expect, test } from '@playwright/test';
 import { DB_FILE } from './env';
 import { WEB_URL } from './ports';
+import { fileURLToPath } from 'node:url';
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 test('student can view statuses, submit, and resubmit a link', async ({ browser }) => {
   const db = new Database(DB_FILE);

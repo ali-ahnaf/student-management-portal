@@ -1,13 +1,18 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach,afterEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import type { ExamListItem } from "portal-shared";
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 vi.mock("../../../frontend/src/api");
 
 import { api } from "../../../frontend/src/api";
-import ExamsPage, { fmtDateTime } from "../../../frontend/src/pages/ExamsPage";
+import { fmtDateTime } from "../../../frontend/src/dateTime";
+import ExamsPage from "../../../frontend/src/pages/ExamsPage";
 
 const mockedApi = vi.mocked(api);
 
@@ -372,6 +377,93 @@ describe("ExamsPage", () => {
     expect(alert).toHaveTextContent("Each question must have positive marks");
     expect(titleInput).toHaveValue("Invalid Marks Exam");
     expect(questionInput).toHaveValue("What is 1 + 1?");
+  });
+
+
+  it("shows the correct status for exams", async () => {
+    const now = Date.parse("2026-12-26T10:00:00.000Z");
+    vi.spyOn(Date, "now").mockReturnValue(now);
+
+    mockedApi.getExams.mockResolvedValueOnce([
+      makeExamListItem({
+        id: 1,
+        title: "Upcoming Exam",
+        starts_at: "2026-12-26T11:00:00.000Z",
+        ends_at: "2026-12-26T12:00:00.000Z",
+      }),
+      makeExamListItem({
+        id: 2,
+        title: "Open Exam",
+        starts_at: "2026-12-26T09:00:00.000Z",
+        ends_at: "2026-12-26T11:00:00.000Z",
+      }),
+      makeExamListItem({
+        id: 3,
+        title: "Closed Exam",
+        starts_at: "2026-12-26T08:00:00.000Z",
+        ends_at: "2026-12-26T09:00:00.000Z",
+      }),
+      makeExamListItem({
+        id: 4,
+        title: "Legacy Exam",
+        starts_at: null,
+        ends_at: null,
+      }),
+    ]);
+
+    renderExamsPage();
+
+    const items = await screen.findAllByRole("listitem");
+
+    expect(within(items[0]).getByText("Upcoming")).toBeInTheDocument();
+    expect(within(items[1]).getByText("Open")).toBeInTheDocument();
+    expect(within(items[2]).getByText("Closed")).toBeInTheDocument();
+    expect(within(items[3]).getByText("Open")).toBeInTheDocument();
+  });
+    it("shows loading text while exams are being fetched", async () => {
+    let resolveExams!: (exams: ExamListItem[]) => void;
+
+    mockedApi.getExams.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveExams = resolve;
+      }),
+    );
+
+    renderExamsPage();
+
+    expect(screen.getByRole("status")).toHaveTextContent("Loading exams...");
+
+    resolveExams([]);
+
+    expect(await screen.findByText("No exams yet")).toBeInTheDocument();
+  });
+
+  it("shows No exams yet when the exam list is empty", async () => {
+    mockedApi.getExams.mockResolvedValueOnce([]);
+
+    renderExamsPage();
+
+    expect(await screen.findByText("No exams yet")).toBeInTheDocument();
+  });
+
+  it("filters exams by title without regard to letter case", async () => {
+    mockedApi.getExams.mockResolvedValueOnce([
+      makeExamListItem({ id: 1, title: "Midterm Exam" }),
+      makeExamListItem({ id: 2, title: "Final Exam" }),
+    ]);
+
+    const { user } = renderExamsPage();
+
+    await screen.findByText("Midterm Exam");
+
+    const searchInput = screen.getByRole("searchbox", {
+      name: "Search exams by title",
+    });
+
+    await user.type(searchInput, "midterm");
+
+    expect(screen.getByText("Midterm Exam")).toBeInTheDocument();
+    expect(screen.queryByText("Final Exam")).not.toBeInTheDocument();
   });
 });
 

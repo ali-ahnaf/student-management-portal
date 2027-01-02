@@ -31,6 +31,29 @@ describe('app basics', () => {
     expect(res.body).toEqual({ success: true, data: { ok: true }, error: null });
   });
 
+  it('GET /api/health returns 503 without details when the database is unavailable', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const app = createApp(db);
+    await db.destroy();
+
+    const res = await request(app).get('/api/health');
+
+    expectFailure(res, 503, 'Database unavailable');
+    expect(res.text).not.toMatch(/sqlite|typeorm|connection/i);
+    expect(spy).toHaveBeenCalled();
+  });
+
+  it('GET /api/health returns 503, not 500, for a request with a session cookie', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const app = createApp(db);
+    const login = await request(app).post('/api/login').send(ADMIN);
+    await db.destroy();
+
+    const res = await request(app).get('/api/health').set('Cookie', login.headers['set-cookie']);
+
+    expectFailure(res, 503, 'Database unavailable');
+  });
+
   it('sets trust proxy to 1 for the Nginx reverse proxy', () => {
     expect(createApp(db).get('trust proxy')).toBe(1);
   });
@@ -125,6 +148,14 @@ describe('response envelope on every failure', () => {
       .set('Content-Type', 'application/json')
       .send('{"password": "hunter2"');
     expect(JSON.stringify(spy.mock.calls)).not.toContain('hunter2');
+  });
+
+  it('a body over the size limit returns 413', async () => {
+    const res = await request(createApp(db))
+      .post('/api/attendance/mark')
+      .send({ padding: 'x'.repeat(101 * 1024) });
+
+    expectFailure(res, 413, 'Request is too large');
   });
 
   it('unmatched /api routes return a JSON 404 envelope', async () => {

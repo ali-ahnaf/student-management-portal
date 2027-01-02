@@ -1,15 +1,17 @@
 import Joi from 'joi';
 
 const assignmentFields = {
-  title: Joi.string().pattern(/\S/).required().messages({
+ title: Joi.string().max(150).pattern(/\S/).required().messages({
     'any.required': 'title is required',
     'string.base': 'title must be a non-empty string',
     'string.empty': 'title must be a non-empty string',
     'string.pattern.base': 'title must be a non-empty string',
+    'string.max': 'title must be at most 150 characters',
   }),
-  description: Joi.string().allow('').messages({
+  description: Joi.string().max(10000).allow('').messages({
     'string.base': 'description must be a string',
-  }),
+    'string.max': 'description must be at most 10000 characters',
+  }), 
   due_at: Joi.string().isoDate().required().messages({
     'any.required': 'due_at is required',
     'string.base': 'due_at must be an ISO 8601 date-time',

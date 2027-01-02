@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, type FormEvent } from 'react';
 import { SECTIONS, type Section, type Student, type StudentInput } from 'portal-shared';
 import { api } from '../api';
 import Select from '../components/Select';
+import { parseBulkStudents } from '../studentImport';
 
 const SECTION_OPTIONS = SECTIONS.map((s) => ({ value: s, label: s }));
 
@@ -70,14 +71,12 @@ export default function StudentsPage() {
     e.preventDefault();
     setError('');
     try {
-      const list: StudentInput[] = bulkText
-        .split('\n')
-        .map((l) => l.trim())
-        .filter(Boolean)
-        .map((line) => {
-          const [roll_number, sec, email, ...name] = line.split(',').map((p) => p.trim());
-          return { roll_number, name: name.join(', '), email, section: (sec || '').toUpperCase() as Section }; // invalid sections are rejected by the backend
-        });
+      const list: StudentInput[] = parsedRows.map((row) => ({
+        roll_number: row.roll_number,
+        name: row.name,
+        email: row.email,
+        section: row.section as Section, // invalid sections are rejected by the backend
+      }));
       await api.bulkAddStudents(list);
       setBulkText('');
       bulkRef.current?.close();
@@ -91,6 +90,7 @@ export default function StudentsPage() {
     const shown = students.filter((s) =>
       [s.roll_number, s.name, s.email ?? ''].some((value) => value.toLowerCase().includes(search)),
     );
+    const parsedRows = parseBulkStudents(bulkText);
 
   return (
     <div className="page">
@@ -129,11 +129,32 @@ export default function StudentsPage() {
         </div>
       </dialog>
 
-      <dialog ref={bulkRef} aria-labelledby="bulk-title" className="modal" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
+      <dialog ref={bulkRef} aria-labelledby="bulk-title" className="modal bulk-modal" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
         <form onSubmit={addBulk}>
           <h2 id="bulk-title">Bulk import</h2>
           <p className="meta">One per line: roll, section, email, name (email may be left empty)</p>
           <textarea ref={bulkTextRef} rows={6} value={bulkText} onChange={(e) => setBulkText(e.target.value)} placeholder={'21,A1,jane@example.com,Jane Doe\n22,B2,,John Smith'} />
+          {parsedRows.length > 0 && (
+            <div className="bulk-preview table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Line</th><th>Roll</th><th>Section</th><th>Email</th><th>Name</th><th>Status</th></tr>
+                </thead>
+                <tbody>
+                  {parsedRows.map((row) => (
+                    <tr key={row.line} className={row.valid ? undefined : 'row-invalid'} aria-invalid={!row.valid || undefined}>
+                      <td>{row.line}</td>
+                      <td>{row.roll_number}</td>
+                      <td>{row.section || '—'}</td>
+                      <td>{row.email || '—'}</td>
+                      <td>{row.name}</td>
+                      <td>{row.valid ? 'Valid' : `Invalid: ${row.error}`}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
           {error && <p className="error">{error}</p>}
           <div className="modal-actions">
             <button type="button" className="btn-ghost" onClick={() => bulkRef.current?.close()}>Cancel</button>

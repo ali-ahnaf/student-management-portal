@@ -10,7 +10,7 @@ once from the repo root:
 ```
 npm install
 cp backend/.env.example backend/.env   # edit ADMIN_USERNAME/ADMIN_PASSWORD/SESSION_SECRET
-npm run seed:demo -w portal-backend    # optional: adds 3 demo students to A1
+npm run seed:demo -w portal-backend    # optional: adds demo students, closed sessions, attendance, an exam and an assignment
 npm run seed:curriculum                # optional: seeds Lab 1-7 for the active semester
 ```
 

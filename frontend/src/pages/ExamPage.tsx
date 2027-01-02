@@ -4,7 +4,7 @@ import Markdown from 'react-markdown';
 import { SHORT_ANSWER_LIMIT, type ExamPublic, type PublicQuestion, type SubmittedAnswer, type SubmitExamResult } from 'portal-shared';
 import { api } from '../api';
 import { fmtDuration } from '../components/SessionStats';
-import { fmtDateTime } from './ExamsPage';
+import { fmtDateTime } from '../dateTime';
 
 // Answers are cached per exam and roll number until a submit succeeds,
 // so a refresh or a failed request doesn't lose them.

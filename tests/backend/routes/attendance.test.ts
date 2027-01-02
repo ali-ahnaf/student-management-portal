@@ -1,3 +1,4 @@
+
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import type { Section } from 'portal-shared';
@@ -23,6 +24,8 @@ async function studentAgent(roll_number?: string) {
   expect(response.status).toBe(200);
   return agent;
 }
+
+const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString().slice(0, 19).replace('T', ' ');
 
 const attendanceCount = () => t.db.getRepository(AttendanceEntity).count();
 
@@ -57,6 +60,16 @@ describe('GET /api/attendance/status (public)', () => {
     await t.db.getRepository(SessionEntity).update({ status: 'active' }, { status: 'closed' });
     expect(expectSuccess(await request(t.app).get('/api/attendance/status'))).toEqual({ active: false });
   });
+
+  it('returns 429 after exceeding the public read rate limit', async () => {
+    let last;
+
+    for (let i = 0; i < 401; i++) {
+      last = await request(t.app).get('/api/attendance/status');
+    }
+
+    expectFailure(last!, 429, 'Too many requests, please try again shortly');
+  }, 15000);
 });
 
 describe('POST /api/attendance/mark', () => {
@@ -80,7 +93,30 @@ describe('POST /api/attendance/mark', () => {
     await startSession();
     const student = await studentAgent('1');
     const res = await student.post('/api/attendance/mark');
-    expect(expectSuccess(res)).toEqual({ ok: true, roll_number: '1' });
+    expect(expectSuccess(res)).toEqual({ ok: true, roll_number: '1', marks: 10 });
+    expect(await attendanceCount()).toBe(1);
+  });
+
+  it('gives reduced marks for late marking', async () => {
+    await seed();
+    await insertRow(t.db, SessionEntity, { section: 'A1', max_marks: 10, status: 'active', started_at: minutesAgo(45) });
+    const student = await studentAgent('1');
+
+    const res = await student.post('/api/attendance/mark');
+
+    expect(expectSuccess(res).marks).toBe(8);
+  });
+
+  it('keeps the marks of the first marking on a repeat', async () => {
+    await seed();
+    const session_id = await insertRow(t.db, SessionEntity, { section: 'A1', max_marks: 10, status: 'active', started_at: '2026-01-01 10:00:00' });
+    const student = await studentAgent('1');
+    await student.post('/api/attendance/mark');
+    await t.db.getRepository(AttendanceEntity).update({ session_id }, { marked_at: '2026-01-01 10:10:00' });
+
+    const res = await student.post('/api/attendance/mark');
+
+    expect(expectSuccess(res).marks).toBe(10);
     expect(await attendanceCount()).toBe(1);
   });
 

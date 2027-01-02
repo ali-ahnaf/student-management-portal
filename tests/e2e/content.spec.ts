@@ -4,6 +4,8 @@ import Database from 'better-sqlite3';
 import { expect, test } from '@playwright/test';
 import { DB_FILE } from './env';
 import { publicPage, studentPage } from './helpers';
+import { fileURLToPath } from 'node:url';
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 function seedE2eLab(number: number, title: string): void {
   const db = new Database(DB_FILE);

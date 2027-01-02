@@ -25,6 +25,7 @@ export type AttendanceStatus =
 export interface MarkAttendanceResult {
   ok: true;
   roll_number: string;
+  marks: number;
 }
 
 export interface MyAttendanceSession {

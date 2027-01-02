@@ -464,6 +464,11 @@ tbody tr:hover { background: var(--page); }
 .modal .select-menu li[aria-selected='true'] { box-shadow: inset 3px 0 0 var(--inv-ink); }
 .modal-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 6px; }
 .modal-actions .btn-ghost { min-height: 48px; }
+.bulk-modal { width: min(760px, calc(100vw - 32px)); }
+.bulk-preview { max-height: 220px; margin-bottom: 12px; border: 1px solid var(--modal-line); overflow: auto; }
+.bulk-preview th { color: var(--inv-mute); }
+.bulk-preview td { padding: 8px 10px; border-top-color: var(--hair); }
+.bulk-preview .row-invalid td { background: rgba(255, 157, 138, 0.22); color: var(--err-on-inv); font-weight: 600; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
