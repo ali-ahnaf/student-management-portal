@@ -161,4 +161,112 @@ describe('StudentsPage roster', () => {
     expect(pageError).toBeInTheDocument();
     expect(pageError).toHaveClass('error');
   });
-});
+
+    describe('student table sorting', () => {
+      beforeEach(() => {
+        mockedApi.getStudents.mockResolvedValue([
+          makeStudent({
+            id: 1,
+            roll_number: '10',
+            name: 'Zara',
+            email: 'abc@example.com',
+          }),
+          makeStudent({
+            id: 2,
+            roll_number: '2',
+            name: 'Mina',
+            email: null,
+          }),
+          makeStudent({
+            id: 3,
+            roll_number: '5',
+            name: 'Ariana',
+            email: 'xyz@example.com',
+          }),
+        ]);
+      });
+  
+      function getRollNumbers() {
+        return roster()
+          .getAllByRole('row')
+          .slice(1)
+          .map((row) => within(row).getAllByRole('cell')[0].textContent);
+      }
+  
+      it('sorts roll numbers in ascending and descending order', async () => {
+        const { user } = renderWithRouter(<StudentsPage />);
+        await roster().findByText('Zara');
+  
+        const button = roster().getByRole('button', { name: 'Roll' });
+  
+        await user.click(button);
+        expect(getRollNumbers()).toEqual(['2', '5', '10']);
+  
+        await user.click(button);
+        expect(getRollNumbers()).toEqual(['10', '5', '2']);
+      });
+  
+      it('sorts student names in both directions', async () => {
+        const { user } = renderWithRouter(<StudentsPage />);
+        await roster().findByText('Zara');
+  
+        const button = roster().getByRole('button', { name: 'Name' });
+  
+        await user.click(button);
+        expect(getRollNumbers()).toEqual(['5', '2', '10']);
+  
+        await user.click(button);
+        expect(getRollNumbers()).toEqual(['10', '2', '5']);
+      });
+  
+      it('sorts emails in both directions including missing emails', async () => {
+        const { user } = renderWithRouter(<StudentsPage />);
+        await roster().findByText('Zara');
+  
+        const button = roster().getByRole('button', { name: 'Email' });
+  
+        await user.click(button);
+        expect(getRollNumbers()).toEqual(['2', '10', '5']);
+  
+        await user.click(button);
+        expect(getRollNumbers()).toEqual(['5', '10', '2']);
+      });
+  
+      it('updates aria-sort when switching columns', async () => {
+        const { user } = renderWithRouter(<StudentsPage />);
+        await roster().findByText('Zara');
+  
+        const rollHeader = roster().getByRole('columnheader', {
+          name: 'Roll',
+        });
+  
+        const nameHeader = roster().getByRole('columnheader', {
+          name: 'Name',
+        });
+  
+        await user.click(within(rollHeader).getByRole('button'));
+        expect(rollHeader).toHaveAttribute('aria-sort', 'ascending');
+  
+        await user.click(within(rollHeader).getByRole('button'));
+        expect(rollHeader).toHaveAttribute('aria-sort', 'descending');
+  
+        await user.click(within(nameHeader).getByRole('button'));
+        expect(nameHeader).toHaveAttribute('aria-sort', 'ascending');
+        expect(rollHeader).not.toHaveAttribute('aria-sort');
+      });
+  
+      it('preserves sorting when searching students', async () => {
+        const { user } = renderWithRouter(<StudentsPage />);
+        await roster().findByText('Zara');
+  
+        await user.click(roster().getByRole('button', { name: 'Roll' }));
+        await user.type(searchBox(), '@example.com');
+  
+        expect(getRollNumbers()).toEqual(['5', '10']);
+  
+        await user.clear(searchBox());
+  
+        expect(getRollNumbers()).toEqual(['2', '5', '10']);
+      });
+    });
+  });

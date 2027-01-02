@@ -9,6 +9,28 @@ const SECTION_OPTIONS = SECTIONS.map((s) => ({ value: s, label: s }));
 export default function StudentsPage() {
   const [section, setSection] = useState<Section>(SECTIONS[0]);
   const [students, setStudents] = useState<Student[]>([]);
+  type SortKey = 'roll_number' | 'email' | 'name';
+
+const [sortKey, setSortKey] = useState<SortKey | null>(null);
+const [sortDirection, setSortDirection] = useState<
+  'ascending' | 'descending'
+>('ascending');
+
+function handleSort(key: SortKey) {
+  if (sortKey === key) {
+    setSortDirection((prev) =>
+      prev === 'ascending' ? 'descending' : 'ascending'
+    );
+  } else {
+    setSortKey(key);
+    setSortDirection('ascending');
+  }
+}
+
+function getSortIcon(key: SortKey) {
+  if (sortKey !== key) return '↕';
+  return sortDirection === 'ascending' ? '↑' : '↓';
+}
   const [rollNumber, setRollNumber] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -86,11 +108,28 @@ export default function StudentsPage() {
     }
   }
 
-    const search = query.trim().toLowerCase();
-    const shown = students.filter((s) =>
-      [s.roll_number, s.name, s.email ?? ''].some((value) => value.toLowerCase().includes(search)),
-    );
-    const parsedRows = parseBulkStudents(bulkText);
+  const search = query.trim().toLowerCase();
+
+  const shown = students.filter((s) =>
+    [s.roll_number, s.name, s.email ?? ''].some((value) =>
+      value.toLowerCase().includes(search)
+    ),
+  );
+  
+  if (sortKey) {
+    shown.sort((a, b) => {
+      const valueA = a[sortKey] ?? '';
+      const valueB = b[sortKey] ?? '';
+  
+      const result = valueA.localeCompare(valueB, undefined, {
+        numeric: true,
+        sensitivity: 'base',
+      });
+  
+      return sortDirection === 'ascending' ? result : -result;
+    });
+  }
+  const parsedRows = parseBulkStudents(bulkText);
 
   return (
     <div className="page">
@@ -168,9 +207,50 @@ export default function StudentsPage() {
             <p className="meta">Showing {shown.length} of {students.length}</p>
       <div className="table-wrap">
         <table>
-          <thead>
-            <tr><th>Roll</th><th>Email</th><th>Name</th><th></th></tr>
-          </thead>
+        <thead>
+  <tr>
+    <th
+      scope="col"
+      aria-sort={sortKey === 'roll_number' ? sortDirection : undefined}
+    >
+      <button
+        type="button"
+        className="btn-ghost"
+        onClick={() => handleSort('roll_number')}
+      >
+        Roll <span aria-hidden="true">{getSortIcon('roll_number')}</span>
+      </button>
+    </th>
+
+    <th
+      scope="col"
+      aria-sort={sortKey === 'email' ? sortDirection : undefined}
+    >
+      <button
+        type="button"
+        className="btn-ghost"
+        onClick={() => handleSort('email')}
+      >
+        Email <span aria-hidden="true">{getSortIcon('email')}</span>
+      </button>
+    </th>
+
+    <th
+      scope="col"
+      aria-sort={sortKey === 'name' ? sortDirection : undefined}
+    >
+      <button
+        type="button"
+        className="btn-ghost"
+        onClick={() => handleSort('name')}
+      >
+        Name <span aria-hidden="true">{getSortIcon('name')}</span>
+      </button>
+    </th>
+
+    <th></th>
+  </tr>
+</thead>
           <tbody>
             {shown.map((s) => (
               <tr key={s.id}>
