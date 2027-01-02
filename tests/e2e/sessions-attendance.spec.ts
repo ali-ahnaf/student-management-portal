@@ -65,9 +65,40 @@ test('start a session, students mark attendance, then close it', async ({ page, 
   await expect(page.getByText('1/2 present').first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Close Session' }).click();
+  const closeDialog = page.getByRole('dialog', { name: 'Close session' });
+  await expect(closeDialog).toBeVisible();
+  await closeDialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(closeDialog).toBeHidden();
+  await expect(page.getByText(/Active session: B1 \(10 marks\)/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Close Session' }).click();
+  await expect(closeDialog).toBeVisible();
+  await closeDialog.getByRole('button', { name: 'Close session' }).click();
   await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
   await expect(page.getByText('Active session')).toHaveCount(0);
   await expect(page.locator('.chip', { hasText: 'closed' }).first()).toBeVisible();
+});
+
+test('closing a session shows an error when the request fails', async ({ page, request }) => {
+  await startSession(request, 'B1');
+  await page.route('**/api/sessions/*/close', (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: 'application/json',
+      body: JSON.stringify({ error: 'Could not close session' }),
+    }));
+
+  await page.goto('/sessions');
+  await page.getByRole('button', { name: 'Close Session' }).click();
+
+  const closeDialog = page.getByRole('dialog', { name: 'Close session' });
+  await expect(closeDialog).toBeVisible();
+  await closeDialog.getByRole('button', { name: 'Close session' }).click();
+
+  await expect(closeDialog.getByRole('alert')).toHaveText('Could not close session');
+  await expect(closeDialog).toBeVisible();
+  await closeDialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByText(/Active session: B1/)).toBeVisible();
 });
 
 test('starting a second session while one is active is rejected', async ({ page, request }) => {

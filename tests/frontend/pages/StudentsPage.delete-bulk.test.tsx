@@ -126,6 +126,27 @@ describe('StudentsPage delete and bulk import', () => {
     expect(screen.queryByText('Failed to delete student')).not.toBeInTheDocument();
   });
 
+  it('shows a preview of parsed rows with line numbers and marks invalid lines', async () => {
+    const { user } = await renderPage();
+    const textarea = await openBulkImport(user);
+
+    fireEvent.change(textarea, {
+      target: { value: '\n21,A1,jane@example.com,Test Student 1\n22,Z9,,Bad Section' },
+    });
+
+    const preview = within(bulkDialog()).getByRole('table');
+    const rows = within(preview).getAllByRole('row');
+    expect(rows).toHaveLength(3);
+    expect(within(rows[1]).getByText('2')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('21')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('Test Student 1')).toBeInTheDocument();
+    expect(rows[1]).not.toHaveClass('row-invalid');
+    expect(within(rows[2]).getByText('3')).toBeInTheDocument();
+    expect(within(rows[2]).getByText('22')).toBeInTheDocument();
+    expect(rows[2]).toHaveClass('row-invalid');
+    expect(within(rows[2]).getByText(/unknown section Z9/i)).toBeInTheDocument();
+  });
+
   it('imports two lines, upper-casing the section and keeping an empty email empty', async () => {
     mockedApi.bulkAddStudents.mockResolvedValue({ inserted: 2, skipped: 0 });
     const { user } = await renderPage();

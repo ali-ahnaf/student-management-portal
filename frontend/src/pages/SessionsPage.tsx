@@ -1,4 +1,4 @@
-import React, { useEffect, useState, type FormEvent } from 'react';
+import React, { useEffect, useRef, useState, type FormEvent } from 'react';
 import { SECTIONS, type Section, type SessionListItem } from 'portal-shared';
 import { api } from '../api';
 import Select from '../components/Select';
@@ -23,6 +23,11 @@ export default function SessionsPage() {
   const [loading, setLoading] = useState(true);
   const [filterSection, setFilterSection] = useState<Section | ''>('');
   const [filterName, setFilterName] = useState('');
+  const [toClose, setToClose] = useState<SessionListItem | null>(null);
+  const [closeError, setCloseError] = useState('');
+  const [closing, setClosing] = useState(false);
+  const closeRef = useRef<HTMLDialogElement>(null);
+  const closeCancelRef = useRef<HTMLButtonElement>(null);
 
     function load() {
     api.getSessions()
@@ -60,9 +65,37 @@ export default function SessionsPage() {
     }
   }
 
-  async function close(id: number) {
-    await api.closeSession(id);
-    load();
+  function openCloseDialog(session: SessionListItem) {
+    setCloseError('');
+    setToClose(session);
+    closeRef.current?.showModal();
+    closeCancelRef.current?.focus();
+  }
+
+  function cancelClose() {
+    if (closing) return;
+
+    closeRef.current?.close();
+    setCloseError('');
+    setToClose(null);
+  }
+
+  async function confirmClose() {
+    if (!toClose || closing) return;
+
+    setCloseError('');
+    setClosing(true);
+
+    try {
+      await api.closeSession(toClose.id);
+      closeRef.current?.close();
+      setToClose(null);
+      load();
+    } catch (err) {
+      setCloseError((err as Error).message);
+    } finally {
+      setClosing(false);
+    }
   }
 
   const visible = sessions.filter((s) =>
@@ -103,9 +136,34 @@ export default function SessionsPage() {
             present={active.present_count}
             total={active.total_students}
           />
-          <button className="btn-dark" onClick={() => close(active.id)}>Close Session</button>
+          <button className="btn-dark" onClick={() => openCloseDialog(active)}>Close Session</button>
         </div>
       )}
+      <dialog
+        ref={closeRef}
+        className="modal"
+        aria-labelledby="close-session-title"
+        onClick={(e) => {
+          if (!closing && e.target === e.currentTarget) cancelClose();
+        }}
+        onCancel={(e) => {
+          if (closing) {
+            e.preventDefault();
+            return;
+          }
+
+          setCloseError('');
+          setToClose(null);
+        }}
+      >
+        <h2 id="close-session-title">Close session</h2>
+        <p>Close {toClose?.name ? `${toClose.name} · ${toClose.section}` : toClose?.section}? Students will no longer be able to mark attendance.</p>
+        {closeError && <p className="error" role="alert">{closeError}</p>}
+        <div className="modal-actions">
+          <button ref={closeCancelRef} type="button" className="btn-ghost" disabled={closing} onClick={cancelClose}>Cancel</button>
+          <button type="button" disabled={closing} onClick={confirmClose}>{closing ? 'Closing...' : 'Close session'}</button>
+        </div>
+      </dialog>
       <div className="card">
       <h2>History</h2>
       <div className="history-filter">

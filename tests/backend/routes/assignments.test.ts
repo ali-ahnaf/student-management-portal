@@ -304,3 +304,43 @@ describe('DELETE /api/assignments/:id', () => {
     expectFailure(await t.admin.delete('/api/assignments/abc'), 404, 'Assignment not found');
   });
 });
+describe('assignment length limits', () => {
+  const titleError = 'title must be at most 150 characters';
+  const descriptionError = 'description must be at most 10000 characters';
+
+  it('rejects a long title or description on create', async () => {
+    expectFailure(
+      await t.admin.post('/api/assignments').send(baseBody({ title: 'a'.repeat(151) })),
+      400,
+      titleError,
+    );
+    expectFailure(
+      await t.admin.post('/api/assignments').send(baseBody({ description: 'a'.repeat(10001) })),
+      400,
+      descriptionError,
+    );
+  });
+
+  it('rejects a long title or description on update', async () => {
+    const id = await insertAssignment();
+    expectFailure(
+      await t.admin.put(`/api/assignments/${id}`).send(baseBody({ title: 'a'.repeat(151) })),
+      400,
+      titleError,
+    );
+    expectFailure(
+      await t.admin.put(`/api/assignments/${id}`).send(baseBody({ description: 'a'.repeat(10001) })),
+      400,
+      descriptionError,
+    );
+  });
+
+  it('accepts values exactly at the limits', async () => {
+    const body = baseBody({ title: 'a'.repeat(150), description: 'a'.repeat(10000) });
+    const created = await t.admin.post('/api/assignments').send(body);
+    expect(created.body.success).toBe(true);
+    const id = await insertAssignment();
+    const updated = await t.admin.put(`/api/assignments/${id}`).send(body);
+    expect(updated.body.success).toBe(true);
+  });
+});

@@ -1,3 +1,4 @@
+
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { binary, expectFailure, expectSuccess, insertStudent, readXlsx, useTestApp, insertRow, activeSemesterId } from '../helpers';
@@ -277,7 +278,7 @@ describe('GET /api/exams/:id/submissions', () => {
     expect(typeof second.submitted_at).toBe('string');
   });
 
-    it('sorts roll numbers as numbers', async () => {
+  it('sorts roll numbers as numbers', async () => {
     const exam = await createExam();
     for (const roll of ['10', '2']) {
       await insertStudent(t.db, roll);
@@ -887,3 +888,32 @@ describe('GET /api/exams/:id/analysis', () => {
     expectFailure(await t.admin.get('/api/exams/999999/analysis'), 404, 'Exam not found');
   });
 });
+
+// Keep this test last because the limiter is shared by requests to this endpoint.
+// After it reaches the limit, later public exam-read requests would receive 429.
+describe('public exam read rate limit', () => {
+  it('returns 429 after exceeding the public read rate limit', async () => {
+    let last;
+
+    for (let i = 0; i < 401; i++) {
+      last = await request(t.app).get('/api/exams/rate-limit-test');
+    }
+
+    expectFailure(last!, 429, 'Too many requests, please try again shortly');
+  });
+});
+describe('GET /api/exams/:token rate limit', () => {
+  it('returns 429 after exceeding the public read rate limit', async () => {
+    const roll = nextRoll();
+    await insertStudent(t.db, roll, 'A1', 'Rate Limit Test');
+    const exam = await createExam();
+
+    let last;
+
+    for (let i = 0; i < 401; i++) {
+      last = await request(t.app).get(`/api/exams/${exam.share_token}`);
+    }
+
+    expectFailure(last!, 429, 'Too many requests, please try again shortly');
+  }, 15000);
+}, 15000);

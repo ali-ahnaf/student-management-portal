@@ -1,13 +1,20 @@
+
 import { Router } from 'express';
 import { createReply, parseQuestions, type ExamPublic, type PublicQuestion } from 'portal-shared';
 import { ExamEntity } from '../../schemas';
 import { notOpenYet } from '../../util/exam-timer';
+import { createPublicReadLimiter } from '../../util/public-read-limiter';
 
 const router = Router();
 
-router.get('/exams/:token', async (req, res) => {
+router.get('/exams/:token', createPublicReadLimiter(), async (req, res) => {
   const { db } = req.app.locals;
-  const exam = await db.getRepository(ExamEntity).findOneBy({ share_token: req.params.token });
+
+  const token = Array.isArray(req.params.token)
+    ? req.params.token[0]
+    : req.params.token;
+
+  const exam = await db.getRepository(ExamEntity).findOneBy({ share_token: token });
 
   if (!exam) return createReply(res, 404, { error: 'Exam not found' });
 
@@ -25,6 +32,7 @@ router.get('/exams/:token', async (req, res) => {
 
     return { type, question, marks, options: q.options };
   });
+
   const data: ExamPublic = { title: exam.title, questions, starts_at: exam.starts_at, ends_at: exam.ends_at, story: exam.story };
 
   return createReply(res, 200, { data });

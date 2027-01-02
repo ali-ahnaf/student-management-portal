@@ -199,3 +199,30 @@ describe('GET /api/sessions/:id/export', () => {
     expectFailure(await t.admin.get('/api/sessions/999/export'), 404, 'Session not found');
   });
 });
+
+
+describe('POST /api/sessions error messages', () => {
+  const sectionMessage = 'Section must be one of: ';
+  const marksMessage = 'Max marks must be a positive number';
+  const expiryMessage = 'Expiry time must be a valid date and time';
+
+  it.each([
+    ['missing section', { max_marks: 10 }, 'Please select a section'],
+    ['non-text name', { section: 'A1', name: 5, max_marks: 10 }, 'Session name must be text'],
+    ['long name', { section: 'A1', name: 'a'.repeat(101), max_marks: 10 }, 'Session name cannot be longer than 100 characters'],
+    ['missing max marks', { section: 'A1' }, 'Please enter max marks'],
+    ['text max marks', { section: 'A1', max_marks: 'ten' }, marksMessage],
+    ['zero max marks', { section: 'A1', max_marks: 0 }, marksMessage],
+    ['negative max marks', { section: 'A1', max_marks: -5 }, marksMessage],
+    ['invalid expiry', { section: 'A1', max_marks: 10, expires_at: 'noon' }, expiryMessage],
+    ['past expiry', { section: 'A1', max_marks: 10, expires_at: '2000-01-01T00:00:00Z' }, 'Expiry time must be in the future'],
+  ])('explains %s', async (_case, body, message) => {
+    expectFailure(await t.admin.post('/api/sessions').send(body), 400, message);
+  });
+
+  it('lists the allowed sections for an unknown section', async () => {
+    const res = await t.admin.post('/api/sessions').send({ section: 'Z9', max_marks: 10 });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toContain(sectionMessage);
+  });
+});

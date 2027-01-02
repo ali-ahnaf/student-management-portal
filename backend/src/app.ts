@@ -65,7 +65,6 @@ import updateMaterial from './routes/materials/update';
 import removeMaterial from './routes/materials/remove';
 
 const FRONTEND_DIST = path.join(__dirname, '..', '..', 'frontend', 'dist');
-const hasFrontendBuild = fs.existsSync(FRONTEND_DIST);
 const MIN_SESSION_SECRET_LENGTH = 16;
 const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -125,13 +124,37 @@ declare global {
   }
 }
 
-export function createApp(db: DataSource): Express {
+export function createApp(
+  db: DataSource,
+  frontendDist = FRONTEND_DIST
+): Express {
   const app = express();
+  const hasFrontendBuild = fs.existsSync(frontendDist);
   app.locals.db = db;
   app.set('trust proxy', 1);
   app.use(express.json());
 
-  if (hasFrontendBuild) app.use(express.static(FRONTEND_DIST));
+  if (hasFrontendBuild) {
+  app.use(
+    express.static(frontendDist, {
+      setHeaders: (res, filePath) => {
+        const relativePath = path.relative(frontendDist, filePath);
+
+        if (relativePath === 'index.html') {
+          res.setHeader('Cache-Control', 'no-cache');
+        } else if (
+          relativePath.startsWith(`assets${path.sep}`) &&
+          /-[A-Za-z0-9_-]{8,}\.[^.]+$/.test(path.basename(filePath))
+        ) {
+          res.setHeader(
+            'Cache-Control',
+            'public, max-age=31536000, immutable'
+          );
+        }
+      },
+    })
+  );
+}
 
   // Before the session middleware, which reads the database for any request carrying a session
   // cookie and would turn an outage into a 500.
@@ -214,8 +237,14 @@ export function createApp(db: DataSource): Express {
   app.use('/api', (_req, res) => createReply(res, 404, { error: 'Not found' }));
 
   if (hasFrontendBuild) {
-    app.get('/{*splat}', (_req, res) => res.sendFile(path.join(FRONTEND_DIST, 'index.html')));
-  }
+  app.get('/{*splat}', (_req, res) => {
+    res.sendFile(path.join(frontendDist, 'index.html'), {
+      headers: {
+        'Cache-Control': 'no-cache',
+      },
+    });
+  });
+}
 
   app.use(errorHandler);
   return app;
