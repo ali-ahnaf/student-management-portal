@@ -200,7 +200,7 @@ describe("ExamQuestionEditor question types and options", () => {
     const firstQuestion = () => within(screen.getByRole("group", { name: "Question 1" }));
     const secondQuestion = () => within(screen.getByRole("group", { name: "Question 2" }));
 
-    await user.click(firstQuestion().getByRole("button", { name: /Removeoption 2/ }));
+    await user.click(firstQuestion().getByRole("button", { name: /Remove\s*option 2/ }));
     let updated = onChange.mock.lastCall?.[0] as Question[];
     expect(updated[0]).toMatchObject({
       options: ["A", "C", "D"],
@@ -210,7 +210,7 @@ describe("ExamQuestionEditor question types and options", () => {
       <ExamQuestionEditor questions={updated} onChange={onChange} locked={false} />,
     );
 
-    await user.click(firstQuestion().getByRole("button", { name: /Removeoption 1/ }));
+    await user.click(firstQuestion().getByRole("button", { name: /Remove\s*option 1/ }));
     updated = onChange.mock.lastCall?.[0] as Question[];
     expect(updated[0]).toMatchObject({
       options: ["C", "D"],
@@ -220,7 +220,7 @@ describe("ExamQuestionEditor question types and options", () => {
       <ExamQuestionEditor questions={updated} onChange={onChange} locked={false} />,
     );
 
-    await user.click(secondQuestion().getByRole("button", { name: /Removeoption 2/ }));
+    await user.click(secondQuestion().getByRole("button", { name: /Remove\s*option 2/ }));
     updated = onChange.mock.lastCall?.[0] as Question[];
     expect(updated[1]).toMatchObject({
       options: ["A", "C"],
@@ -242,10 +242,95 @@ describe("ExamQuestionEditor question types and options", () => {
     const question = within(screen.getByRole("group", { name: "Question 1" }));
 
     expect(screen.getByRole("combobox", { name: "Question 1 type" })).toBeDisabled();
-    expect(question.getByRole("button", { name: /Removeoption 1/ })).toBeDisabled();
-    expect(question.getByRole("button", { name: /Removeoption 2/ })).toBeDisabled();
-    expect(question.getByRole("button", { name: /Removeoption 3/ })).toBeDisabled();
+    expect(question.getByRole("button", { name: /Remove\s*option 1/ })).toBeDisabled();
+    expect(question.getByRole("button", { name: /Remove\s*option 2/ })).toBeDisabled();
+    expect(question.getByRole("button", { name: /Remove\s*option 3/ })).toBeDisabled();
     expect(question.getByRole("button", { name: "Add option" })).toBeDisabled();
     expect(question.getByRole("button", { name: "Remove question" })).toBeDisabled();
+  });
+});
+
+describe("ExamQuestionEditor remaining editing rules", () => {
+  const single: Question = {
+    type: "single",
+    question: "Q",
+    options: ["A", "B", "C"],
+    answer: 1,
+    marks: 1,
+  };
+  const multiple: Question = {
+    type: "multiple",
+    question: "Q",
+    options: ["A", "B", "C"],
+    answers: [1, 2],
+    marks: 1,
+  };
+
+  async function chooseType(user: ReturnType<typeof userEvent.setup>, name: string) {
+    await user.click(screen.getByRole("combobox", { name: "Question 1 type" }));
+    await user.click(screen.getByRole("option", { name }));
+  }
+
+  it("selects the first option when the correct one is removed", async () => {
+    const user = userEvent.setup();
+    const { onChange } = renderEditor([single]);
+
+    await user.click(screen.getByRole("button", { name: /Remove\s*option 2/ }));
+
+    expect(onChange.mock.lastCall?.[0][0]).toMatchObject({
+      options: ["A", "C"],
+      answer: 0,
+    });
+  });
+
+  it("keeps the first correct answer when switching multiple to single", async () => {
+    const user = userEvent.setup();
+    const { onChange } = renderEditor([multiple]);
+
+    await chooseType(user, "Single answer");
+
+    expect(onChange.mock.lastCall?.[0][0]).toMatchObject({
+      type: "single",
+      answer: 1,
+    });
+  });
+
+  it("starts with two blank options when switching from short text", async () => {
+    const user = userEvent.setup();
+    const { onChange } = renderEditor([
+      { type: "short", question: "Q", accepted: ["yes"], marks: 1 },
+    ]);
+
+    await chooseType(user, "Single answer");
+
+    expect(onChange.mock.lastCall?.[0][0]).toEqual({
+      type: "single",
+      question: "Q",
+      options: ["", ""],
+      answer: 0,
+      marks: 1,
+    });
+  });
+
+  it("unticks a correct answer", async () => {
+    const user = userEvent.setup();
+    const { onChange } = renderEditor([multiple]);
+
+    await user.click(screen.getByRole("checkbox", { name: /Correct\s*option 2/ }));
+
+    expect(onChange.mock.lastCall?.[0][0]).toMatchObject({ answers: [2] });
+  });
+
+  it("does not allow fewer than two options", () => {
+    renderEditor([{ ...single, options: ["A", "B"] }]);
+
+    expect(screen.getByRole("button", { name: /Remove\s*option 1/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Remove\s*option 2/ })).toBeDisabled();
+  });
+
+  it("disables Add question when locked", () => {
+    renderEditor([single], true);
+
+    expect(screen.getByRole("button", { name: "Add question" })).toBeDisabled();
   });
 });
