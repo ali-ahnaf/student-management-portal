@@ -63,6 +63,16 @@ npm run test:e2e    # playwright, headless (needs `npx playwright install chromi
 ```
 
 ## Production deployment (VPS)
+### Node.js 22 LTS Upgrade
+
+Before deploying, upgrade the VPS to Node.js 22 LTS.
+
+1. Install and activate Node.js 22 LTS.
+2. Verify the installed version using `node -v`.
+3. From the project root, run `npm install`.
+4. Build the project using `npm run build`.
+5. Restart the existing PM2 application.
+
 
 1. Copy the repo to the VPS, create `backend/.env` with real credentials.
    `better-sqlite3` is a native module: on common platforms (Linux x64/arm64,
