@@ -1,7 +1,30 @@
 import { expect, type APIRequestContext, type APIResponse, type Browser, type Locator, type Page } from '@playwright/test';
 
 type Section = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
-interface NewQuestion { question: string; options: string[]; answer: number; marks: number }
+export type SingleQuestion = {
+  type?: 'single';
+  question: string;
+  options: string[];
+  answer: number;
+  marks: number;
+};
+
+export type MultipleQuestion = {
+  type: 'multiple';
+  question: string;
+  options: string[];
+  answers: number[]; 
+  marks: number;
+};
+
+export type ShortQuestion = {
+  type: 'short';
+  question: string;
+  answer: string; 
+  marks: number;
+};
+
+export type NewQuestion = SingleQuestion | MultipleQuestion | ShortQuestion;
 
 // Unwrap the { success, data, error } envelope.
 async function data<T>(res: APIResponse): Promise<T> {
