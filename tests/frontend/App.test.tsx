@@ -62,6 +62,29 @@ describe("App login redirect", () => {
       expect(screen.queryByText("Login form")).not.toBeInTheDocument();
     });
   });
+
+
+it("shows a 404 page for unknown routes instead of redirecting", async () => {
+  vi.mocked(api.me).mockRejectedValue(new Error("Unauthorized"));
+  window.history.pushState({}, "", "/this-page-does-not-exist");
+
+  render(<App />);
+
+  expect(
+    await screen.findByRole("heading", { name: "404" })
+  ).toBeInTheDocument();
+
+  expect(
+    screen.getByRole("heading", { name: "Page Not Found" })
+  ).toBeInTheDocument();
+
+  expect(
+    screen.getByRole("link", { name: "Back to Dashboard" })
+  ).toHaveAttribute("href", "/dashboard");
+
+  expect(window.location.pathname).toBe("/this-page-does-not-exist");
+});
+
 });
 
 describe("App instructor pages", () => {

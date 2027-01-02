@@ -6,6 +6,7 @@ import { api } from "./api";
 import AttendancePage from "./pages/AttendancePage";
 import ExamPage from "./pages/ExamPage";
 import LoginPage from "./pages/LoginPage";
+import NotFoundPage from "./pages/NotFoundPage";
 import OnboardingPage from "./pages/OnboardingPage";
 import MyAttendancePage from "./pages/MyAttendancePage";
 import Nav from "./components/Nav";
@@ -253,7 +254,7 @@ export default function App() {
             }
           />
 
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </ErrorBoundary>
     </BrowserRouter>
