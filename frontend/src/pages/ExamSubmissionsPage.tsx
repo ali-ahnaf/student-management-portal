@@ -6,6 +6,7 @@ import {
   type ExamMissingRow,
   type ExamSubmissionRow,
   type Section,
+  submissionSummary,
 } from 'portal-shared';
 import { api } from '../api';
 import Select from '../components/Select';
@@ -101,6 +102,8 @@ export default function ExamSubmissionsPage() {
       }
     });
 
+  const summary = submissionSummary(rows);
+
   return (
     <div className="page">
       <h1>Submissions</h1>
@@ -116,6 +119,17 @@ export default function ExamSubmissionsPage() {
       </p>
 
       {error && <p className="error">{error}</p>}
+
+      <div className="card" aria-label="Submission summary">
+        <p><strong>Submission summary</strong></p>
+        <p className="meta">
+          Count: {summary.count} · Average:{' '}
+          {summary.average === null ? '—' : `${summary.average.toFixed(2)} marks`} ·
+          Highest:{' '}
+          {summary.highest === null ? '—' : `${summary.highest} marks`} · Lowest:{' '}
+          {summary.lowest === null ? '—' : `${summary.lowest} marks`}
+        </p>
+      </div>
 
       <div className="card">
         <div className="history-filter">

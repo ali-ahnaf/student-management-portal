@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { attendanceMarks, gradeSubmission, gradingChanged, type Question, type ShortQuestion } from 'portal-shared';
+import {
+  attendanceMarks,
+  gradeSubmission,
+  gradingChanged,
+  submissionSummary,
+  type Question,
+  type ShortQuestion,
+} from 'portal-shared';
 
 const questions: Question[] = [
   { type: 'single', question: 'Q1', options: ['A', 'B'], answer: 0, marks: 2 },
@@ -7,19 +14,27 @@ const questions: Question[] = [
 ];
 
 describe('gradeSubmission', () => {
-  const short: ShortQuestion = { type: 'short', question: 'Engine?', accepted: [' Docker ', 'Docker Engine'], marks: 2 };
+  const short: ShortQuestion = {
+    type: 'short',
+    question: 'Engine?',
+    accepted: [' Docker ', 'Docker Engine'],
+    marks: 2,
+  };
 
   it('matches either short answer ignoring case and outer spaces only', () => {
     for (const input of [' DOCKER ', 'docker engine']) {
       expect(gradeSubmission([short], [input])).toEqual({ score: 2, maxScore: 2 });
     }
+
     for (const input of ['', ' ', 'Docker  Engine', 0, null, [0], undefined]) {
       expect(gradeSubmission([short], [input])).toEqual({ score: 0, maxScore: 2 });
     }
   });
 
   it('only regrades when the normalized answer set or marks change', () => {
-    expect(gradingChanged([short], [{ ...short, accepted: ['docker engine', 'docker', 'Docker'] }])).toBe(false);
+    expect(
+      gradingChanged([short], [{ ...short, accepted: ['docker engine', 'docker', 'Docker'] }]),
+    ).toBe(false);
     expect(gradingChanged([short], [{ ...short, accepted: ['docker'] }])).toBe(true);
     expect(gradingChanged([short], [{ ...short, marks: 3 }])).toBe(true);
   });
@@ -61,10 +76,12 @@ describe('gradeSubmission', () => {
   });
 
   it('handles fractional marks and no questions', () => {
-    expect(gradeSubmission([{ type: 'single', question: 'Q', options: ['A', 'B'], answer: 1, marks: 1.5 }], [1])).toEqual({
-      score: 1.5,
-      maxScore: 1.5,
-    });
+    expect(
+      gradeSubmission(
+        [{ type: 'single', question: 'Q', options: ['A', 'B'], answer: 1, marks: 1.5 }],
+        [1],
+      ),
+    ).toEqual({ score: 1.5, maxScore: 1.5 });
     expect(gradeSubmission([], [0])).toEqual({ score: 0, maxScore: 0 });
   });
 });
@@ -109,5 +126,25 @@ describe('attendanceMarks', () => {
   it('never goes below 0', () => {
     expect(attendanceMarks(10, 130)).toBe(0);
     expect(attendanceMarks(10, 600)).toBe(0);
+  });
+});
+
+describe('submissionSummary', () => {
+  it('returns count, average, highest and lowest score', () => {
+    expect(submissionSummary([{ score: 8 }, { score: 4 }, { score: 10 }])).toEqual({
+      count: 3,
+      average: 22 / 3,
+      highest: 10,
+      lowest: 4,
+    });
+  });
+
+  it('handles no submissions', () => {
+    expect(submissionSummary([])).toEqual({
+      count: 0,
+      average: null,
+      highest: null,
+      lowest: null,
+    });
   });
 });
