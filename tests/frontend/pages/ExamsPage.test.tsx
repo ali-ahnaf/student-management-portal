@@ -41,6 +41,7 @@ function renderExamsPage() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  window.localStorage.clear();
   mockedApi.getExams.mockResolvedValue([]);
   mockedApi.createExam.mockResolvedValue({
     id: 99,
@@ -216,6 +217,57 @@ describe("ExamsPage", () => {
     expect(option2Input).toHaveValue("");
     expect(storyInput).toHaveValue("");
     expect(await screen.findByText("Quiz 1")).toBeInTheDocument();
+    expect(window.localStorage.getItem("exam-creation-draft")).toBeNull();
+  });
+
+  it("restores an autosaved new exam after remounting", async () => {
+    const { user, unmount } = renderExamsPage();
+    await user.type(screen.getByLabelText("Exam title"), "Draft exam");
+    await user.type(screen.getByLabelText("Question 1 text"), "Question in progress");
+    await user.type(screen.getByLabelText("Story in markdown"), "Draft story");
+
+    await waitFor(() => {
+      expect(window.localStorage.getItem("exam-creation-draft")).not.toBeNull();
+    });
+    unmount();
+
+    renderExamsPage();
+    expect(await screen.findByLabelText("Exam title")).toHaveValue("Draft exam");
+    expect(screen.getByLabelText("Question 1 text")).toHaveValue("Question in progress");
+    expect(screen.getByLabelText("Story in markdown")).toHaveValue("Draft story");
+    expect(screen.getByRole("button", { name: "Discard draft" })).toBeInTheDocument();
+  });
+
+  it("discards the saved draft and resets the form", async () => {
+    window.localStorage.setItem("exam-creation-draft", JSON.stringify({
+      title: "Draft exam",
+      questions: [{ type: "single", question: "Draft question", options: ["A", "B"], answer: 0, marks: 1 }],
+      startsAt: "",
+      endsAt: "",
+      story: "Draft story",
+    }));
+
+    const { user } = renderExamsPage();
+    await user.click(await screen.findByRole("button", { name: "Discard draft" }));
+
+    expect(window.localStorage.getItem("exam-creation-draft")).toBeNull();
+    expect(screen.getByLabelText("Exam title")).toHaveValue("");
+    expect(screen.getByLabelText("Question 1 text")).toHaveValue("");
+    expect(screen.getByLabelText("Story in markdown")).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "Discard draft" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    "{not valid json",
+    JSON.stringify({ title: "Draft without valid questions" }),
+  ])("ignores and removes invalid stored draft data: %s", async (storedDraft) => {
+    window.localStorage.setItem("exam-creation-draft", storedDraft);
+
+    renderExamsPage();
+
+    expect(await screen.findByLabelText("Exam title")).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "Discard draft" })).not.toBeInTheDocument();
+    expect(window.localStorage.getItem("exam-creation-draft")).toBeNull();
   });
 
   it("sends a non-empty story as text", async () => {

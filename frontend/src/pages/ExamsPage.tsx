@@ -19,14 +19,81 @@ const toLocal = (iso: string | null) => {
 // Preserve the exact stored timestamp if its minute-level input was not edited.
 const editedTime = (local: string, original: string | null) => local === toLocal(original) ? original : toIso(local);
 
+const EXAM_DRAFT_STORAGE_KEY = 'exam-creation-draft';
+
+interface ExamDraft {
+  title: string;
+  questions: Question[];
+  startsAt: string;
+  endsAt: string;
+  story: string;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string');
+}
+
+function isQuestion(value: unknown): value is Question {
+  if (!isRecord(value) || typeof value.question !== 'string' || typeof value.marks !== 'number' || !Number.isFinite(value.marks)) {
+    return false;
+  }
+
+  if (value.type === 'single') {
+    return isStringArray(value.options) && typeof value.answer === 'number';
+  }
+
+  if (value.type === 'multiple') {
+    return isStringArray(value.options) && Array.isArray(value.answers) && value.answers.every((answer) => typeof answer === 'number');
+  }
+
+  return value.type === 'short' && isStringArray(value.accepted);
+}
+
+function isExamDraft(value: unknown): value is ExamDraft {
+  return isRecord(value)
+    && typeof value.title === 'string'
+    && Array.isArray(value.questions)
+    && value.questions.length > 0
+    && value.questions.every(isQuestion)
+    && typeof value.startsAt === 'string'
+    && typeof value.endsAt === 'string'
+    && typeof value.story === 'string';
+}
+
+function readExamDraft(): ExamDraft | null {
+  const raw = window.localStorage.getItem(EXAM_DRAFT_STORAGE_KEY);
+  if (raw === null) return null;
+
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    window.localStorage.removeItem(EXAM_DRAFT_STORAGE_KEY);
+    return null;
+  }
+
+  if (!isExamDraft(value)) {
+    window.localStorage.removeItem(EXAM_DRAFT_STORAGE_KEY);
+    return null;
+  }
+
+  return value;
+}
+
 export default function ExamsPage() {
   const [exams, setExams] = useState<ExamListItem[]>([]);
   const [editing, setEditing] = useState<Exam | null>(null);
-  const [title, setTitle] = useState('');
-  const [questions, setQuestions] = useState<Question[]>([emptyQuestion()]);
-  const [startsAt, setStartsAt] = useState('');
-  const [endsAt, setEndsAt] = useState('');
-  const [story, setStory] = useState('');
+  const [restoredDraft] = useState(readExamDraft);
+  const [hasDraft, setHasDraft] = useState(restoredDraft !== null);
+  const [title, setTitle] = useState(restoredDraft?.title ?? '');
+  const [questions, setQuestions] = useState<Question[]>(restoredDraft?.questions ?? [emptyQuestion()]);
+  const [startsAt, setStartsAt] = useState(restoredDraft?.startsAt ?? '');
+  const [endsAt, setEndsAt] = useState(restoredDraft?.endsAt ?? '');
+  const [story, setStory] = useState(restoredDraft?.story ?? '');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -35,6 +102,19 @@ export default function ExamsPage() {
   const regradeCancelRef = useRef<HTMLButtonElement>(null);
   const locked = editing !== null && (editing.starts_at === null || Date.parse(editing.starts_at) <= now);
   const submissionCount = editing ? (exams.find((x) => x.id === editing.id)?.submission_count ?? 0) : 0;
+
+  useEffect(() => {
+    if (editing) return;
+
+    const hasFormContent = Boolean(title || startsAt || endsAt || story)
+      || JSON.stringify(questions) !== JSON.stringify([emptyQuestion()]);
+    if (!hasDraft && !hasFormContent) return;
+
+    window.localStorage.setItem(EXAM_DRAFT_STORAGE_KEY, JSON.stringify({
+      title, questions, startsAt, endsAt, story,
+    }));
+    if (!hasDraft) setHasDraft(true);
+  }, [editing, hasDraft, title, questions, startsAt, endsAt, story]);
 
   function load() {
     api.getExams().then(setExams).catch((err: Error) => setError(err.message));
@@ -55,6 +135,16 @@ export default function ExamsPage() {
     setEndsAt('');
     setStory('');
     setError('');
+  }
+
+  function clearDraft() {
+    window.localStorage.removeItem(EXAM_DRAFT_STORAGE_KEY);
+    setHasDraft(false);
+  }
+
+  function discardDraft() {
+    clearDraft();
+    reset();
   }
 
   async function edit(id: number) {
@@ -110,6 +200,7 @@ export default function ExamsPage() {
         }
       } else {
         await api.createExam(title, questions, toIso(startsAt), toIso(endsAt), story || null);
+        clearDraft();
       }
       reset();
       load();
@@ -185,6 +276,7 @@ export default function ExamsPage() {
           <div className="exam-editor-actions">
             <button type="submit">{editing ? 'Save Changes' : 'Create Exam'}</button>
             {editing && <button type="button" className="btn-ghost" onClick={reset}>Cancel</button>}
+            {!editing && hasDraft && <button type="button" className="btn-ghost" onClick={discardDraft}>Discard draft</button>}
           </div>
         </fieldset>
       </form>
