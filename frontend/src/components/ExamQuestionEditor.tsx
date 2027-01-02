@@ -24,6 +24,10 @@ export default function ExamQuestionEditor({
 }: Props) {
   const editorId = React.useId();
 
+  const totalMarks = questions.reduce(
+    (total, q) => total + (Number.isFinite(q.marks) ? q.marks : 0),
+    0,
+  );
   function replace(index: number, question: Question) {
     onChange(questions.map((q, i) => i === index ? question : q));
   }
@@ -105,6 +109,10 @@ export default function ExamQuestionEditor({
   return (
     <div className="exam-question-editor">
       <h3>Questions</h3>
+
+      <p aria-live="polite">
+        Question count: {questions.length} | Total marks: {totalMarks}
+      </p>
 
       {questions.map((q, index) => (
         <fieldset className="exam-question-fields" key={index}>

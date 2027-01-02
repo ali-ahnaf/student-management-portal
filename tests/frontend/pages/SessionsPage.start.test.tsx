@@ -1,22 +1,29 @@
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
 import { SECTIONS } from 'portal-shared';
 import SessionsPage from '../../../frontend/src/pages/SessionsPage';
 import { api } from '../../../frontend/src/api';
 import { makeSession } from '../fixtures';
-import { renderWithRouter } from '../helpers';
+import { renderWithRouter, stubDialog } from '../helpers';
 
 vi.mock('../../../frontend/src/api');
 
 const mockedApi = vi.mocked(api);
 
 describe('SessionsPage start and close', () => {
+  let dialogSpies: ReturnType<typeof stubDialog>;
+
   beforeEach(() => {
     vi.clearAllMocks();
+    dialogSpies = stubDialog();
     mockedApi.getSessions.mockResolvedValue([]);
     mockedApi.startSession.mockResolvedValue({} as never);
     mockedApi.closeSession.mockResolvedValue({} as never);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('shows the start form when there is no active session', async () => {
@@ -76,9 +83,9 @@ describe('SessionsPage start and close', () => {
     await screen.findByRole('button', { name: 'Start' });
 
     await user.click(screen.getByRole('button', { name: 'Expires at' }));
-    await user.click(screen.getAllByRole('button', { name: '10', exact: true })[0]);
-    await user.click(screen.getByRole('button', { name: '30', exact: true }));
-    await user.click(screen.getByRole('button', { name: 'PM', exact: true }));
+    await user.click(screen.getAllByRole('button', { name: /^10$/ })[0]);
+    await user.click(screen.getByRole('button', { name: /^30$/ }));
+    await user.click(screen.getByRole('button', { name: /^PM$/ }));
     await user.click(screen.getByRole('button', { name: 'Done' }));
 
     const expectedDate = new Date();
@@ -149,9 +156,50 @@ describe('SessionsPage start and close', () => {
     expect(screen.getByRole('button', { name: 'Close Session' })).toBeInTheDocument();
   });
 
-  it('closes the active session using its ID', async () => {
+  it('closes the active session after confirmation', async () => {
+    const activeSession = makeSession({
+      id: 42,
+      name: 'Morning Test',
+      section: SECTIONS[0],
+      status: 'active',
+    });
+    const closedSession = makeSession({
+      id: 42,
+      name: 'Morning Test',
+      section: SECTIONS[0],
+      status: 'closed',
+    });
+
+    mockedApi.getSessions
+      .mockResolvedValueOnce([activeSession])
+      .mockResolvedValueOnce([closedSession]);
+
+    const { user } = renderWithRouter(<SessionsPage />);
+
+    await user.click(await screen.findByRole('button', { name: 'Close Session' }));
+
+    const dialog = screen.getByRole<HTMLDialogElement>('dialog', { name: 'Close session' });
+    expect(dialogSpies.showModal).toHaveBeenCalledOnce();
+    expect(within(dialog).getByText(/Morning Test · A1/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    expect(mockedApi.closeSession).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Close session' }));
+
+    await waitFor(() => {
+      expect(mockedApi.closeSession).toHaveBeenCalledWith(42);
+    });
+
+    expect(dialogSpies.close).toHaveBeenCalledOnce();
+    expect(mockedApi.getSessions).toHaveBeenCalledTimes(2);
+    expect(await screen.findByRole('button', { name: 'Start' })).toBeInTheDocument();
+  });
+
+  it('cancels closing the active session without calling the API', async () => {
     const session = makeSession({
       id: 42,
+      name: null,
+      section: SECTIONS[1],
       status: 'active',
     });
 
@@ -159,13 +207,51 @@ describe('SessionsPage start and close', () => {
 
     const { user } = renderWithRouter(<SessionsPage />);
 
-    await screen.findByRole('button', { name: 'Close Session' });
-    await user.click(screen.getByRole('button', { name: 'Close Session' }));
+    await user.click(await screen.findByRole('button', { name: 'Close Session' }));
 
-    await waitFor(() => {
-      expect(mockedApi.closeSession).toHaveBeenCalledWith(42);
+    const dialog = screen.getByRole<HTMLDialogElement>('dialog', { name: 'Close session' });
+    expect(within(dialog).getByText(`Close ${SECTIONS[1]}? Students will no longer be able to mark attendance.`)).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    expect(dialogSpies.close).toHaveBeenCalledOnce();
+    expect(dialog.open).toBe(false);
+    expect(mockedApi.closeSession).not.toHaveBeenCalled();
+    expect(screen.getByText(/Active session:/)).toBeInTheDocument();
+  });
+
+  it('shows an error when closing a session fails and keeps the dialog open', async () => {
+    const session = makeSession({
+      id: 42,
+      status: 'active',
     });
 
-    expect(mockedApi.getSessions).toHaveBeenCalled();
+    mockedApi.getSessions.mockResolvedValue([session]);
+    mockedApi.closeSession.mockRejectedValueOnce(new Error('Could not close session'));
+
+    const { user } = renderWithRouter(<SessionsPage />);
+
+    await user.click(await screen.findByRole('button', { name: 'Close Session' }));
+
+    const dialog = screen.getByRole<HTMLDialogElement>('dialog', { name: 'Close session' });
+    await user.click(within(dialog).getByRole('button', { name: 'Close session' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Could not close session');
+    expect(dialog.open).toBe(true);
+    expect(dialogSpies.close).not.toHaveBeenCalled();
+    expect(mockedApi.getSessions).toHaveBeenCalledTimes(1);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Close Session' }));
+
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Close session' }));
+
+    await waitFor(() => {
+      expect(mockedApi.closeSession).toHaveBeenCalledTimes(2);
+    });
+
+    expect(dialog.open).toBe(false);
   });
 });

@@ -1,12 +1,14 @@
+
 import { Router } from 'express';
 import { createReply, type AttendanceStatus } from 'portal-shared';
 import { AttendanceEntity, StudentEntity } from '../../schemas';
 import { findActiveSession } from '../../util/active-session';
+import { createPublicReadLimiter } from '../../util/public-read-limiter';
 
 const router = Router();
 
 // Public: students check this before marking attendance.
-router.get('/attendance/status', async (req, res) => {
+router.get('/attendance/status', createPublicReadLimiter(), async (req, res) => {
   const { db } = req.app.locals;
   const session = await findActiveSession(db);
 

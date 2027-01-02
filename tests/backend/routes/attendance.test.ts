@@ -1,3 +1,4 @@
+
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import type { Section } from 'portal-shared';
@@ -59,6 +60,16 @@ describe('GET /api/attendance/status (public)', () => {
     await t.db.getRepository(SessionEntity).update({ status: 'active' }, { status: 'closed' });
     expect(expectSuccess(await request(t.app).get('/api/attendance/status'))).toEqual({ active: false });
   });
+
+  it('returns 429 after exceeding the public read rate limit', async () => {
+    let last;
+
+    for (let i = 0; i < 401; i++) {
+      last = await request(t.app).get('/api/attendance/status');
+    }
+
+    expectFailure(last!, 429, 'Too many requests, please try again shortly');
+  }, 15000);
 });
 
 describe('POST /api/attendance/mark', () => {

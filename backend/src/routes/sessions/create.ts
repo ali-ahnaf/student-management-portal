@@ -5,11 +5,32 @@ import { requireAdmin } from '../../middleware/auth';
 import { SessionEntity } from '../../schemas';
 import { findActiveSession } from '../../util/active-session';
 
+const sectionMessage = `Section must be one of: ${SECTIONS.join(', ')}`;
+const maxMarksMessage = 'Max marks must be a positive number';
+const expiryFormatMessage = 'Expiry time must be a valid date and time';
+
 const bodySchema = Joi.object<SessionInput>({
-  section: Joi.string().valid(...SECTIONS).required(),
-  name: Joi.string().trim().max(100).allow(''),
-  max_marks: Joi.number().positive().required(),
-  expires_at: Joi.date().iso().greater('now'),
+  section: Joi.string().valid(...SECTIONS).required().messages({
+    'any.required': 'Please select a section',
+    'any.only': sectionMessage,
+    'string.base': sectionMessage,
+    'string.empty': 'Please select a section',
+  }),
+  name: Joi.string().trim().max(100).allow('').messages({
+    'string.base': 'Session name must be text',
+    'string.max': 'Session name cannot be longer than 100 characters',
+  }),
+  max_marks: Joi.number().positive().required().messages({
+    'any.required': 'Please enter max marks',
+    'number.base': maxMarksMessage,
+    'number.positive': maxMarksMessage,
+    'number.infinity': maxMarksMessage,
+  }),
+  expires_at: Joi.date().iso().greater('now').messages({
+    'date.base': expiryFormatMessage,
+    'date.format': expiryFormatMessage,
+    'date.greater': 'Expiry time must be in the future',
+  }),
 });
 
 const router = Router();

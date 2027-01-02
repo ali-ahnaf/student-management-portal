@@ -141,7 +141,7 @@ hard_cutoff_at: hardCutoffAt ? toIso(hardCutoffAt) : null,
           <div className="assignment-fields">
             <label className="field assignment-title">
               <span className="field-label">Title</span>
-              <input name="title" autoComplete="off" disabled={busy} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" required />
+              <input name="title" maxLength={150} autoComplete="off" disabled={busy} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" required />
             </label>
             
             <label className="field">
@@ -207,7 +207,7 @@ hard_cutoff_at: hardCutoffAt ? toIso(hardCutoffAt) : null,
           <div className="assignment-markdown">
             <label>
               <span className="field-label">Description (markdown)</span>
-              <textarea name="description" autoComplete="off" disabled={busy} rows={10} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Description in markdown" />
+              <textarea name="description" autoComplete="off" disabled={busy} rows={10} maxLength={10000} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Description in markdown" />
             </label>
             
             <div>

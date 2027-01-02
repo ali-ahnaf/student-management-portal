@@ -420,6 +420,51 @@ describe("ExamsPage", () => {
     expect(within(items[2]).getByText("Closed")).toBeInTheDocument();
     expect(within(items[3]).getByText("Open")).toBeInTheDocument();
   });
+    it("shows loading text while exams are being fetched", async () => {
+    let resolveExams!: (exams: ExamListItem[]) => void;
+
+    mockedApi.getExams.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveExams = resolve;
+      }),
+    );
+
+    renderExamsPage();
+
+    expect(screen.getByRole("status")).toHaveTextContent("Loading exams...");
+
+    resolveExams([]);
+
+    expect(await screen.findByText("No exams yet")).toBeInTheDocument();
+  });
+
+  it("shows No exams yet when the exam list is empty", async () => {
+    mockedApi.getExams.mockResolvedValueOnce([]);
+
+    renderExamsPage();
+
+    expect(await screen.findByText("No exams yet")).toBeInTheDocument();
+  });
+
+  it("filters exams by title without regard to letter case", async () => {
+    mockedApi.getExams.mockResolvedValueOnce([
+      makeExamListItem({ id: 1, title: "Midterm Exam" }),
+      makeExamListItem({ id: 2, title: "Final Exam" }),
+    ]);
+
+    const { user } = renderExamsPage();
+
+    await screen.findByText("Midterm Exam");
+
+    const searchInput = screen.getByRole("searchbox", {
+      name: "Search exams by title",
+    });
+
+    await user.type(searchInput, "midterm");
+
+    expect(screen.getByText("Midterm Exam")).toBeInTheDocument();
+    expect(screen.queryByText("Final Exam")).not.toBeInTheDocument();
+  });
 });
 
 
